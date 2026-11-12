@@ -2,6 +2,7 @@ package mirror
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -175,5 +176,85 @@ func TestCardsFilterByJiraKeys(t *testing.T) {
 	}
 	if f.asked[0] != `project = "ABC" AND (assignee = currentUser())` {
 		t.Errorf("asked %q", f.asked[0])
+	}
+}
+
+// TestRunStopsOnALostPage: a page the index fails to keep stops the run, so
+// the mirror isn't marked complete with that page's issues missing.
+func TestRunStopsOnALostPage(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeJira{issues: map[string]string{"ABC-1": "one", "ABC-2": "two", "ABC-3": "three"}}
+	path := filepath.Join(t.TempDir(), "ix.db")
+	ix, err := index.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ix.Close() })
+	// A second writer that turns down ABC-2's row, as a locked database would
+	// turn down the page.
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if _, err := db.Exec(`CREATE TRIGGER refuse BEFORE INSERT ON issues WHEN NEW.key = 'ABC-2' BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
+		t.Fatal(err)
+	}
+	c := f.serve(t)
+	r, err := Start(ctx, c, ix, "ABC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for err == nil && !r.Finished() {
+		err = r.Next(ctx, c, ix)
+	}
+	if err == nil {
+		t.Error("the run went on past a page it failed to keep")
+	}
+	if ix.ProjectSync("ABC").Complete {
+		t.Error("the mirror is complete without ABC-1 and ABC-2")
+	}
+}
+
+// TestKeyPassReadsSkippedIssues: an issue deleted while the first run pages
+// shifts the next page past one it never reads; the key pass the first
+// refresh makes reads it, though it changed long before.
+func TestKeyPassReadsSkippedIssues(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeJira{issues: map[string]string{"ABC-1": "one", "ABC-2": "two", "ABC-3": "three", "ABC-4": "four", "ABC-5": "five"}}
+	keyIn := regexp.MustCompile(`key in \(([^)]*)\)`)
+	f.match = func(jql, key string) bool {
+		if strings.Contains(jql, "updated >=") { // nothing changed since the run
+			return false
+		}
+		if m := keyIn.FindStringSubmatch(jql); m != nil {
+			return slices.Contains(strings.Split(m[1], ","), key)
+		}
+		return true
+	}
+	c, ix := f.serve(t), openIndex(t)
+	r, err := Start(ctx, c, ix, "ABC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for !r.Finished() {
+		if err := r.Next(ctx, c, ix); err != nil {
+			t.Fatal(err)
+		}
+		f.mu.Lock()
+		delete(f.issues, "ABC-1") // after the first page: the rest move up one
+		f.mu.Unlock()
+	}
+	if _, ok := ix.Get("ABC-3"); ok {
+		t.Fatal("the fake didn't skip ABC-3: the test proves nothing")
+	}
+	if err := Refresh(ctx, c, ix, "ABC"); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := ix.Get("ABC-3"); !ok || got.Summary != "three" {
+		t.Errorf("ABC-3 = %+v, %v; want it read by the key pass (asked %q)", got, ok, f.asked)
+	}
+	if _, ok := ix.Get("ABC-1"); ok {
+		t.Error("ABC-1, deleted, still mirrored")
 	}
 }

@@ -25,8 +25,12 @@ import (
 const overlap = 2 * time.Minute
 
 // keysEvery is how often Refresh reads the project's keys to drop the issues
-// gone from it: issues are seldom deleted, and a key pass reads them all.
+// gone from it and read those the index lacks: issues are seldom deleted,
+// and a key pass reads them all.
 const keysEvery = time.Hour
+
+// keysChunk is how many missing issues one key in (...) search asks for.
+const keysChunk = 100
 
 // errNoIndex is a mirror asked for without an index (it failed to open).
 func errNoIndex() error { return errors.New(i18n.T("the issue index is not available")) }
@@ -75,7 +79,9 @@ func (r *Run) Next(ctx context.Context, c *jira.Client, ix *index.Index) error {
 	if err != nil {
 		return err
 	}
-	ix.PutCards(cards)
+	if err := ix.WriteCards(cards); err != nil {
+		return err
+	}
 	r.Done += len(cards)
 	r.Total = max(r.Total, r.Done)
 	if r.token = next; next != "" {
@@ -85,11 +91,14 @@ func (r *Run) Next(ctx context.Context, c *jira.Client, ix *index.Index) error {
 	if _, err := ix.DropUnread(r.Project, r.Started); err != nil {
 		return err
 	}
-	return ix.SetProjectSync(r.Project, index.ProjectSync{At: r.Started, KeysAt: r.Started, Complete: true})
+	// No KeysAt: the first Refresh checks the keys, reading the issues the
+	// paging skipped when some were deleted or moved out while it ran.
+	return ix.SetProjectSync(r.Project, index.ProjectSync{At: r.Started, Complete: true})
 }
 
 // Refresh brings a complete mirror of project up to date: the issues updated
-// since its last sync, and past keysEvery the keys, dropping the gone ones.
+// since its last sync, and past keysEvery the keys: dropping the gone ones,
+// reading those the index lacks.
 // A mirror never completed is left alone: that is Run's.
 func Refresh(ctx context.Context, c *jira.Client, ix *index.Index, project string) error {
 	if ix == nil {
@@ -107,7 +116,9 @@ func Refresh(ctx context.Context, c *jira.Client, ix *index.Index, project strin
 		if err != nil {
 			return err
 		}
-		ix.PutCards(cards)
+		if err := ix.WriteCards(cards); err != nil {
+			return err
+		}
 		if token = next; token == "" {
 			break
 		}
@@ -121,9 +132,36 @@ func Refresh(ctx context.Context, c *jira.Client, ix *index.Index, project strin
 		if _, err := ix.KeepKeys(project, keys); err != nil {
 			return err
 		}
+		missing, err := ix.MissingKeys(project, keys)
+		if err != nil {
+			return err
+		}
+		if err := readKeys(ctx, c, ix, missing); err != nil {
+			return err
+		}
 		s.KeysAt = started
 	}
 	return ix.SetProjectSync(project, s)
+}
+
+// readKeys reads the issues keys into the index, keysChunk at a time.
+func readKeys(ctx context.Context, c *jira.Client, ix *index.Index, keys []string) error {
+	for chunk := range slices.Chunk(keys, keysChunk) {
+		jql := "key in (" + strings.Join(chunk, ",") + ")"
+		for token := ""; ; {
+			cards, next, err := c.SearchCardsPage(ctx, jql, token)
+			if err != nil {
+				return err
+			}
+			if err := ix.WriteCards(cards); err != nil {
+				return err
+			}
+			if token = next; token == "" {
+				break
+			}
+		}
+	}
+	return nil
 }
 
 // Cards is project's mirrored issues, most recently updated first, narrowed

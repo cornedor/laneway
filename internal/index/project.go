@@ -14,7 +14,8 @@ import (
 type ProjectSync struct {
 	// At is when the last sync started: what changed after it is not in yet.
 	At time.Time
-	// KeysAt is when the issues gone from the project were last dropped.
+	// KeysAt is when the project's keys were last checked: the issues gone
+	// from it dropped, those the index lacks read.
 	KeysAt time.Time
 	// Complete is whether every issue of the project was read once; until
 	// then the index holds only the ones read so far.
@@ -70,6 +71,46 @@ func (ix *Index) ProjectCards(project string) ([]jira.Card, error) {
 		}
 	}
 	return out, rows.Err()
+}
+
+// WriteCards stores cards as PutCards does, but says when the write failed:
+// a mirror run that went on past a lost page would mark it read.
+func (ix *Index) WriteCards(cards []jira.Card) error {
+	if ix == nil || len(cards) == 0 {
+		return nil
+	}
+	return ix.put(cards, time.Now())
+}
+
+// MissingKeys are those of keys, project's every key as Jira has them now,
+// that the index lacks.
+func (ix *Index) MissingKeys(project string, keys []string) ([]string, error) {
+	if ix == nil {
+		return nil, nil
+	}
+	rows, err := ix.db.Query("SELECT key FROM issues WHERE project = ?", project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	have := map[string]bool{}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		have[k] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var missing []string
+	for _, k := range keys {
+		if !have[k] {
+			missing = append(missing, k)
+		}
+	}
+	return missing, nil
 }
 
 // DropUnread drops project's issues last read before since: after a sync
