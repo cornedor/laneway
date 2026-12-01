@@ -154,3 +154,33 @@ test('a sprint closed elsewhere gives way to the active one', async ({ page }) =
   await page.keyboard.press('v');
   await expect(page.getByRole('dialog').locator('.pick-row', { hasText: 'Sprint 12' })).toHaveCount(0);
 });
+
+test('a collapsed lane is remembered across reloads, unless turned off in settings', async ({ page, app }) => {
+  const done = lane(page, 'DONE');
+  await expect(done).not.toHaveClass(/collapsed/);
+  await done.locator('.bd-lane-fold').click();
+  await expect(done).toHaveClass(/collapsed/);
+  await page.reload();
+  await expect(card(page, 'DEMO-5')).toBeVisible();
+  await expect(done).toHaveClass(/collapsed/);
+  await done.click();
+  await expect(done).not.toHaveClass(/collapsed/);
+  await page.reload();
+  await expect(card(page, 'DEMO-5')).toBeVisible();
+  await expect(done).not.toHaveClass(/collapsed/);
+
+  // Turn off "Remember collapsed lanes" in Settings > Board.
+  await page.goto(new URL('#/settings', app.url).href);
+  const row = page.getByRole('group', { name: 'Remember collapsed lanes' });
+  await expect(row.getByRole('button')).toHaveText('on');
+  await row.getByRole('button').click();
+  await expect(row.getByRole('button')).toHaveText('off');
+
+  await page.goto(app.url);
+  await expect(card(page, 'DEMO-5')).toBeVisible();
+  await done.locator('.bd-lane-fold').click();
+  await expect(done).toHaveClass(/collapsed/);
+  await page.reload();
+  await expect(card(page, 'DEMO-5')).toBeVisible();
+  await expect(done).not.toHaveClass(/collapsed/);
+});

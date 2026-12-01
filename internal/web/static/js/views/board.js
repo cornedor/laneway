@@ -886,10 +886,15 @@ export default function mount(el, { app, params, query, scope, context, toolbar,
   // shift+click would select the text between the two cards
   delegate(main, 'mousedown', '[data-key]', e => { if (e.shiftKey) e.preventDefault(); });
   delegate(main, 'click', '[data-fold]', (e, t) => foldBand(t.dataset.fold));
-  // A lane's chevron collapses it to a bar until clicked again or the board reloads; not remembered.
+  // A lane's chevron collapses it to a bar until clicked again; remembered per board unless turned off.
+  const rememberLaneFold = () => !embed && app.prefs.get('board.remember_collapsed', 'on') !== 'off';
+  function saveLaneFold() {
+    if (rememberLaneFold() && S.board) app.prefs.set('board.lanefold.' + S.board.ID, [...S.laneFold].join('\n'));
+  }
   delegate(main, 'click', '.bd-lane-fold, .bd-lane.collapsed', (e, t) => {
     const p = S.panes[Number(t.closest('.bd-lane').dataset.pane)];
     S.laneFold.has(p.name) ? S.laneFold.delete(p.name) : S.laneFold.add(p.name);
+    saveLaneFold();
     layout();
   });
   delegate(main, 'click', '[data-sort]', (e, t) => { if (t.dataset.sort) setSort(...nextSort(S.sort, S.dir, t.dataset.sort)); });
@@ -1742,6 +1747,7 @@ export default function mount(el, { app, params, query, scope, context, toolbar,
     S.hideEmpty = app.prefs.get('board.empty_lanes', el) === 'hide';
     S.layout = app.prefs.get('board.layout.' + S.board.ID, '');
     S.secFold = new Set(String(app.prefs.get('board.secfold.' + S.board.ID, '')).split('\n').filter(Boolean));
+    S.laneFold = rememberLaneFold() ? new Set(String(app.prefs.get('board.lanefold.' + S.board.ID, '')).split('\n').filter(Boolean)) : new Set();
     restoreFilters();
     S.cols = listCols();
     loadPins(); pins.register(app);

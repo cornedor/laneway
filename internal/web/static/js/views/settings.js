@@ -10,6 +10,7 @@
 //   board.mode     'lanes' | 'list'                  (default: session.ui.DefaultMode or 'lanes')
 //   board.refresh  seconds between idle refetches, '0' = off (default 120)
 //   board.empty_lanes  'show' | 'hide'               (default: session.ui.EmptyLanes or 'show'; alt+e)
+//   board.remember_collapsed  'on' | 'off'           (default: 'on')
 // Card fields and the card limit are the config's ui.card_fields and ui.card_limit (below); ui.card_layout and
 // ui.card_styles get the card designer (settings_cards.js); ui.quick_filters, ui.views and ui.my_work_jql JQL
 // editors with completion (settings_jql.js).
@@ -109,6 +110,7 @@ export default function mount(el, { app, scope, toolbar, query }) {
 
     choice(T('Default mode'), T('how the board opens'), 'Board', ['lanes', 'list'], () => pref('board.mode', ui.DefaultMode || 'lanes'), v => { setPref('board.mode', v); refresh(); }),
     choice(T('Empty lanes'), T('columns the filters leave without a card (alt+e)'), 'Board', ['show', 'hide'], () => pref('board.empty_lanes', String(ui.EmptyLanes || '').toLowerCase() === 'hide' ? 'hide' : 'show'), v => { setPref('board.empty_lanes', v); refresh(); }),
+    choice(T('Remember collapsed lanes'), T('collapsed lanes stay collapsed next time; off: every start expands them'), 'Board', ['on', 'off'], () => pref('board.remember_collapsed', 'on'), v => { setPref('board.remember_collapsed', v); refresh(); }),
     { ...choice(T('Auto refresh'), T('refetch an idle board'), 'Board', ['0', '30', '60', '120', '300'], () => pref('board.refresh', '120'), v => { setPref('board.refresh', v); refresh(); }, v => (v === '0' ? 'off' : v >= 60 ? v / 60 + 'm' : v + 's')), advanced: true },
 
     s.autostart && { name: T('Start at login'), desc: T('runs laneway web in the background when you log in, on %s (%s)', location.host, s.autostart.path), section: 'Server', advanced: true,
