@@ -51,14 +51,14 @@ var agentKinds = []string{"claude", "codex", "gemini", "opencode", "cursor", "co
 var branchPlaceholder = regexp.MustCompile(`\{[^}]*\}`)
 
 type workConfig struct {
-	Agent  string
-	Args   config.WorkArgs
-	Create []string
-	Branch string // start work's branch template
-	CopyBranch   string // the copied branch name's template
-	Prompt       string
-	Assigns      bool
-	Timer        bool
+	Agent      string
+	Args       config.WorkArgs
+	Create     []string
+	Branch     string // start work's branch template
+	CopyBranch string // the copied branch name's template
+	Prompt     string
+	Assigns    bool
+	Timer      bool
 }
 
 func knownTemplate(t string) bool {
