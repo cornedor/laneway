@@ -29,8 +29,8 @@ import (
 // must carry a same-origin Origin. Demo mode refuses it (demoGate).
 //
 // Frames: binary both ways is terminal bytes (output, keys and pastes);
-// text from the browser is {"type":"resize","cols":n,"rows":n}, text from
-// the server {"type":"exit","status":"…"} before it closes. Closing the
+// text from the browser is {"type":"resize","cols":n,"rows":n,"xpixel":n,"ypixel":n},
+// text from the server {"type":"exit","status":"…"} before it closes. Closing the
 // socket hangs up the attach process; the agent keeps running.
 //
 // One browser terminal per pane: a new one takes over and the old closes
@@ -104,7 +104,12 @@ func agentTerminal(s *Server, w http.ResponseWriter, r *http.Request) {
 		writeErr(w, httpError{http.StatusNotImplemented, i18n.T("no herdr on PATH to attach to the agent")})
 		return
 	}
-	cols, rows := termDim(Q(r, "cols"), 80, 10, 500), termDim(Q(r, "rows"), 24, 3, 300)
+	size := termSize(
+		termDim(Q(r, "cols"), 80, 10, 500),
+		termDim(Q(r, "rows"), 24, 3, 300),
+		termDim(Q(r, "xpixel"), 0, 0, 65535),
+		termDim(Q(r, "ypixel"), 0, 0, 65535),
+	)
 
 	sctx, stop := context.WithCancelCause(s.ctx)
 	defer stop(nil)
@@ -143,7 +148,7 @@ func agentTerminal(s *Server, w http.ResponseWriter, r *http.Request) {
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Env = append(termEnv(), "HERDR_SOCKET_PATH="+c.Path())
-	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: cols, Rows: rows})
+	f, err := pty.StartWithSize(cmd, size)
 	if err != nil {
 		ws.Close(websocket.StatusInternalError, trimReason("attach: "+err.Error()))
 		return
@@ -199,11 +204,12 @@ func runTerminal(ctx context.Context, stop context.CancelCauseFunc, ws *websocke
 				continue
 			}
 			var m struct {
-				Type       string
-				Cols, Rows int
+				Type           string
+				Cols, Rows     int
+				Xpixel, Ypixel int
 			}
 			if json.Unmarshal(b, &m) == nil && m.Type == "resize" {
-				_ = pty.Setsize(f, &pty.Winsize{Cols: uint16(clamp(m.Cols, 10, 500)), Rows: uint16(clamp(m.Rows, 3, 300))})
+				_ = pty.Setsize(f, termSize(uint16(clamp(m.Cols, 10, 500)), uint16(clamp(m.Rows, 3, 300)), uint16(clamp(m.Xpixel, 0, 65535)), uint16(clamp(m.Ypixel, 0, 65535))))
 			}
 		}
 	}()
@@ -283,12 +289,20 @@ func termEnv() []string {
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
 		switch k {
-		case "TERM", "COLORTERM", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_CHILD_SESSION", "HERDR_SOCKET_PATH":
+		case "TERM", "COLORTERM", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_CHILD_SESSION", "HERDR_SOCKET_PATH", "DROVER_INLINE_IMAGES":
 			continue
 		}
 		env = append(env, kv)
 	}
-	return append(env, "TERM=xterm-256color", "COLORTERM=truecolor")
+	// DROVER_INLINE_IMAGES: kitty images come as base64 in the stream, not as temp-file paths
+	// a browser can't open (js/lib/kittygfx.js draws them).
+	return append(env, "TERM=xterm-256color", "COLORTERM=truecolor", "DROVER_INLINE_IMAGES=1")
+}
+
+// termSize is the pty size: cells, and the pixels they cover in the browser (0 when it
+// didn't say), from which the pane learns its cell size for kitty images.
+func termSize(cols, rows, xpixel, ypixel uint16) *pty.Winsize {
+	return &pty.Winsize{Cols: cols, Rows: rows, X: xpixel, Y: ypixel}
 }
 
 func termDim(s string, def, lo, hi uint16) uint16 {

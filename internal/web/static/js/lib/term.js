@@ -1,5 +1,6 @@
 // The browser terminal: an agent pane's terminal over /api/agents/{pane}/terminal (api_terminal.go runs
-// `herdr agent attach` on a pty for it). xterm.js (vendor/xterm) loads on first use only.
+// `herdr agent attach` on a pty for it). xterm.js (vendor/xterm) loads on first use only. Kitty graphics (the
+// agent's images) are drawn by kittygfx.js, as xterm.js has no support for them.
 //
 //   const t = await terminal(host, {app, onState, onLeave});   t.attach(pane, {takeover}) · t.focus() · t.fit() · t.dispose()
 //   onState({state, text, typing})   state: connecting | open | retry | exited | taken | idle | closed | gone
@@ -9,6 +10,7 @@
 // shift+enter sends ESC CR (alt+enter), a newline in Claude Code.
 import fonts from './fonts.js';
 import { T } from './i18n.js';
+import { kittyGraphics } from './kittygfx.js';
 
 export const LEAVE = 'ctrl+\\';
 const V = '/vendor/xterm/';
@@ -84,6 +86,7 @@ export async function terminal(host, { app, onState = () => {}, onLeave = () => 
   term.unicode.activeVersion = '11';
   term.loadAddon(new X.WebLinksAddon(openLink));
   term.open(host);
+  const gfx = kittyGraphics(term);
   let gl = null, dead = false;
   import(V + 'addon-webgl.js').then(m => {
     if (dead) return;
@@ -124,14 +127,20 @@ export async function terminal(host, { app, onState = () => {}, onLeave = () => 
   const send = b => { if (ws && ws.readyState === 1) for (let i = 0; i < b.length; i += CHUNK) ws.send(b.subarray(i, i + CHUNK)); };
   term.onData(d => send(enc.encode(d)));
   term.onBinary(d => send(Uint8Array.from(d, c => c.charCodeAt(0) & 255)));
-  term.onResize(({ cols, rows }) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'resize', cols, rows })); });
+  // The pixels the cells cover, so the pane knows its cell size (kitty images are sized in cells from it).
+  // The cell size is xterm's own measure (not public; the screen's size can lag a resize by a frame).
+  const pixels = () => {
+    const c = term._core?._renderService?.dimensions?.css?.cell;
+    return c?.width ? { xpixel: Math.round(c.width * term.cols), ypixel: Math.round(c.height * term.rows) } : {};
+  };
+  term.onResize(({ cols, rows }) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'resize', cols, rows, ...pixels() })); });
 
   function connect() {
     clearTimeout(retryTimer);
     if (dead || !pane) return;
     const my = pane;
     try { fit.fit(); } catch (e) { /* hidden */ }
-    const q = new URLSearchParams({ cols: term.cols, rows: term.rows });
+    const q = new URLSearchParams({ cols: term.cols, rows: term.rows, ...pixels() });
     if (takeover) q.set('takeover', '1');
     takeover = false;
     const sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/agents/' + encodeURIComponent(my) + '/terminal?' + q);
@@ -141,7 +150,7 @@ export async function terminal(host, { app, onState = () => {}, onLeave = () => 
     let opened = false;
     sock.onopen = () => { opened = true; tries = 0; report('open', ''); };
     sock.onmessage = e => {
-      if (typeof e.data !== 'string') { term.write(new Uint8Array(e.data)); return; }
+      if (typeof e.data !== 'string') { const b = gfx.filter(new Uint8Array(e.data)); if (b.length) term.write(b); return; }
       try { const m = JSON.parse(e.data); if (m.type === 'exit') text = m.status; } catch (err) { /* ignore */ }
     };
     sock.onclose = e => {
@@ -190,7 +199,7 @@ export async function terminal(host, { app, onState = () => {}, onLeave = () => 
     attach(p, o = {}) {
       if (p === pane && ws && !o.takeover && !o.again) return;
       close();
-      if (p !== pane) { term.reset(); text = ''; }
+      if (p !== pane) { term.reset(); gfx.clear(); text = ''; }
       pane = p; tries = 0; takeover = !!o.takeover;
       if (p) connect(); else report('closed', '');
     },
@@ -202,6 +211,7 @@ export async function terminal(host, { app, onState = () => {}, onLeave = () => 
       dead = true; close(); ro.disconnect(); mo.disconnect(); mq.removeEventListener('change', retheme); offFonts();
       document.fonts.removeEventListener('loadingdone', onFaces);
       if (scope) scope.dispose();
+      gfx.dispose();
       term.dispose();
     },
   };
