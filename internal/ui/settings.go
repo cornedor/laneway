@@ -89,6 +89,9 @@ func settingValue(f reflect.Value) string {
 		if t, ok := f.Interface().(config.Theme); ok && len(t) == 1 && t["preset"] != "" {
 			return t["preset"]
 		}
+		if w, ok := f.Interface().(config.WorkArgs); ok && len(w) == 1 && len(w[""]) > 0 {
+			return strings.Join(w[""], ", ")
+		}
 		return i18n.Tf("%d set", f.Len())
 	}
 	return ""

@@ -206,7 +206,7 @@ ui:
 | `branch_template` | `{key}-{summary}` | the copied branch name: `{key} {summary} {type} {project}` |
 | `work_branch_template` | `issue/{key}-{summary}` | start work's new branch; `branch_template` when that is set |
 | `work_agent` | `claude` | the herdr agent start work offers first |
-| `work_args` | | its arguments before the prompt; `{key}` is replaced |
+| `work_args` | | its arguments before the prompt (`{key}` replaced): a list for `work_agent`, or a map by agent kind |
 | `work_create` | | the command that makes a missing worktree (`{branch} {base} {key}`); unset: herdr |
 | `agent_view` | `fullscreen` | `panel` attaches an agent in the panel. Terminal |
 | `multiplexer` | herdr | another multiplexer speaking herdr's socket API and CLI: `command` (its CLI), `socket` (its API socket), `inside_env` (the variable it sets in its panes), `jj_workspaces: true` when its worktree calls make and remove jj workspaces itself ([drover](#jj)) |
@@ -215,7 +215,9 @@ ui:
 
 ```yaml
 ui:
-  work_args: [--append-system-prompt, "User is working on {key}"]
+  work_args:
+    claude: [--append-system-prompt, "User is working on {key}"]
+    agy: [--mode, auto]
   work_create: [wt, switch, --create, "{branch}", --base, "{base}", --no-cd]
 ```
 

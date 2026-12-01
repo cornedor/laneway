@@ -59,7 +59,7 @@ type options struct {
 	muxSocket       string              // multiplexer API socket; "" finds herdr's
 	muxInsideEnv    string              // env var the multiplexer sets in its panes; "" is HERDR_ENV
 	muxJJ           bool                // the multiplexer makes and removes jj workspaces itself
-	workArgs        []string            // its arguments before the start prompt
+	workArgs        config.WorkArgs     // its arguments before the start prompt
 	workCreate      []string            // the command that makes a missing worktree, nil: herdr's
 	kanbanDoneDays  int                 // done work older than this leaves kanban boards
 	epicType        string              // the roadmap's issue type
@@ -318,7 +318,7 @@ func optionsFrom(c config.UIConfig) (options, []string) {
 	if a := strings.TrimSpace(c.WorkAgent); a != "" {
 		o.workAgent = a
 	}
-	o.workArgs = slices.DeleteFunc(slices.Clone(c.WorkArgs), func(a string) bool { return a == "" })
+	o.workArgs = c.WorkArgs.Clone()
 	if len(c.WorkCreate) > 0 && strings.TrimSpace(c.WorkCreate[0]) != "" {
 		o.workCreate = slices.Clone(c.WorkCreate)
 	}
