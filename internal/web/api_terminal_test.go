@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -259,4 +260,51 @@ func TestTerminalRefused(t *testing.T) {
 	if c := secReq(New(context.Background(), Options{}), "GET", p, "localhost", up).Code; c != 503 {
 		t.Errorf("no herdr = %d", c)
 	}
+}
+
+// The attach gets kitty images inline, and the pty the pixels the browser's cells cover
+// (from which the pane learns its cell size), at the start and on a resize.
+func TestTerminalImagesAndPixels(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3 to read the pty's pixel size")
+	}
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("no /bin/sh")
+	}
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "herdr")
+	winsize := py + ` -c 'import fcntl,termios,struct; print("size %d %d %d %d" % struct.unpack("HHHH", fcntl.ioctl(0, termios.TIOCGWINSZ, b"\0"*8)))'`
+	script := "#!/bin/sh\necho \"inline:$DROVER_INLINE_IMAGES\"\n" + winsize + "\nread line\n" + winsize + "\nread line\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, c := newFakeHerdr(t)
+	oldC, oldBin := herdrClient, herdrBin
+	herdrClient, herdrBin = func() *herdr.Client { return c }, bin
+	t.Cleanup(func() { herdrClient, herdrBin = oldC, oldBin })
+	ts := httptest.NewServer(New(context.Background(), Options{}))
+	t.Cleanup(ts.Close)
+
+	ws, _, err := dialTerm(t, ts, "/api/agents/p1/terminal?cols=90&rows=20&xpixel=810&ypixel=360", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ws.CloseNow() })
+	out := readUntil(t, ws, "size 20 90 810 360")
+	if !strings.Contains(out, "inline:1") {
+		t.Errorf("missing inline:1 in %q", out)
+	}
+
+	ctx := context.Background()
+	if err := ws.Write(ctx, websocket.MessageText, []byte(`{"type":"resize","cols":100,"rows":30,"xpixel":900,"ypixel":540}`)); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond) // let the resize land before the line
+	if err := ws.Write(ctx, websocket.MessageBinary, []byte("\r")); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, ws, "size 30 100 900 540")
+	ws.Close(websocket.StatusNormalClosure, "")
+	waitNoTerms(t)
 }
