@@ -114,7 +114,8 @@ leaves, so every value it offers finds something.
     its column, or its right edge to resize it; a double-click on the edge
     resets it. Folded stacked
     columns line up under the lane's head; a click unfolds one. The ›
-    beside a lane's name collapses it to a thin bar until clicked again.
+    beside a lane's name collapses it to a thin bar until clicked again,
+    remembered per board (Settings › Board can turn that off).
 
 laneway remembers the mode and swimlanes per board.
 
