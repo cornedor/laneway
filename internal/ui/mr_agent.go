@@ -67,7 +67,7 @@ func (m *Model) startMRReview(mr *forge.Change, ref forge.Ref) tea.Cmd {
 	}
 	m.mrReviewing[label] = true
 	m.status = i18n.Tf("%s: starting the review…", label)
-	c, repos, kind, extra, create := m.herdr, m.gitlabRepos, m.opts.workAgent, m.opts.workArgs, m.opts.workCreate
+	c, repos, kind, extra, create := m.herdr, m.gitlabRepos, m.opts.workAgent, m.opts.workArgs.For(m.opts.workAgent, m.opts.workAgent), m.opts.workCreate
 	known := slices.Collect(maps.Values(m.jiraRepos))
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)

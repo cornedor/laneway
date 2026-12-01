@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/cornedor/laneway/internal/cli"
+	"github.com/cornedor/laneway/internal/config"
 	"github.com/cornedor/laneway/internal/herdr"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
@@ -50,9 +51,10 @@ var agentKinds = []string{"claude", "codex", "gemini", "opencode", "cursor", "co
 var branchPlaceholder = regexp.MustCompile(`\{[^}]*\}`)
 
 type workConfig struct {
-	Agent        string
-	Args, Create []string
-	Branch       string // start work's branch template
+	Agent  string
+	Args   config.WorkArgs
+	Create []string
+	Branch string // start work's branch template
 	CopyBranch   string // the copied branch name's template
 	Prompt       string
 	Assigns      bool
@@ -82,7 +84,7 @@ func workConfigOf(s *Server) workConfig {
 	if a := strings.TrimSpace(u.WorkAgent); a != "" {
 		c.Agent = a
 	}
-	c.Args = slices.DeleteFunc(slices.Clone(u.WorkArgs), func(a string) bool { return a == "" })
+	c.Args = u.WorkArgs.Clone()
 	if len(u.WorkCreate) > 0 && strings.TrimSpace(u.WorkCreate[0]) != "" {
 		c.Create = slices.Clone(u.WorkCreate)
 	}
@@ -435,7 +437,7 @@ func planStart(ctx context.Context, s *Server, r *http.Request) (*startPlan, err
 	} else if strings.HasPrefix(prompt, "-") {
 		return nil, badRequest(i18n.T("prompt must not start with -"))
 	}
-	p.args, p.prompt = workArgs(cfg.Args, prompt, key)
+	p.args, p.prompt = workArgs(cfg.Args.For(kind, cfg.Agent), prompt, key)
 	if b.Another {
 		spots := workSpots(repo, key, runningOn(ctx, c, key))
 		if path := strings.TrimSpace(b.Path); path != "" {

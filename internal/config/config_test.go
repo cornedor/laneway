@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestStatePathMigratesOldState(t *testing.T) {
@@ -179,5 +181,46 @@ func TestBadValues(t *testing.T) {
 	}
 	if _, _, err := Load(p); err == nil {
 		t.Error("YAML that does not parse loaded")
+	}
+}
+
+// TestWorkArgsYAML: a flat list applies only to work_agent (so claude flags
+// aren't passed to agy); a map configures arguments per agent kind.
+func TestWorkArgsYAML(t *testing.T) {
+	var flat UIConfig
+	if err := yaml.Unmarshal([]byte("work_args: [--append-system-prompt, \"User is working on {key}\"]\n"), &flat); err != nil {
+		t.Fatal(err)
+	}
+	wantClaude := []string{"--append-system-prompt", "User is working on {key}"}
+	if got := flat.WorkArgs.For("claude", "claude"); !slices.Equal(got, wantClaude) {
+		t.Errorf("flat for claude = %q, want %q", got, wantClaude)
+	}
+	if got := flat.WorkArgs.For("agy", "claude"); len(got) != 0 {
+		t.Errorf("flat for agy = %q, want empty", got)
+	}
+	if got := flat.WorkArgs.For("agy", "agy"); !slices.Equal(got, wantClaude) {
+		t.Errorf("flat when work_agent=agy = %q, want %q", got, wantClaude)
+	}
+	out, err := yaml.Marshal(flat.WorkArgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), `"":`) {
+		t.Errorf("flat WorkArgs marshaled with empty key: %s", out)
+	}
+
+	var byAgent UIConfig
+	raw := "work_args:\n  claude: [--append-system-prompt, \"User is working on {key}\"]\n  agy: [--mode, auto]\n"
+	if err := yaml.Unmarshal([]byte(raw), &byAgent); err != nil {
+		t.Fatal(err)
+	}
+	if got := byAgent.WorkArgs.For("claude", "claude"); !slices.Equal(got, wantClaude) {
+		t.Errorf("map for claude = %q, want %q", got, wantClaude)
+	}
+	if got := byAgent.WorkArgs.For("agy", "claude"); !slices.Equal(got, []string{"--mode", "auto"}) {
+		t.Errorf("map for agy = %q", got)
+	}
+	if got := byAgent.WorkArgs.For("codex", "claude"); len(got) != 0 {
+		t.Errorf("map for codex = %q, want empty", got)
 	}
 }

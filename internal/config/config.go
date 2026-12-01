@@ -382,8 +382,9 @@ type UIConfig struct {
 	// unset, herdr.
 	Multiplexer MultiplexerConfig `yaml:"multiplexer"`
 	// WorkArgs are arguments the agent gets before the start prompt, with
-	// {key} replaced ([--append-system-prompt, "User is working on {key}"]).
-	WorkArgs []string `yaml:"work_args"`
+	// {key} replaced: a list applies to work_agent only ([--append-system-prompt,
+	// "User is working on {key}"]), or a map by agent kind.
+	WorkArgs WorkArgs `yaml:"work_args"`
 	// WorkCreate is a command start work runs in the repo when the branch
 	// has no worktree, with {branch}, {base} and {key} replaced ([wt, switch,
 	// --create, "{branch}", --base, "{base}", --no-cd]); unset, herdr
@@ -509,6 +510,89 @@ func (t *Theme) UnmarshalYAML(n *yaml.Node) error {
 	}
 	*t = m
 	return nil
+}
+
+// WorkArgs are start work's arguments before the prompt, by agent kind. A
+// flat list (or scalar) is stored under "" and applies only to ui.work_agent
+// so one agent's flags are not passed to another.
+type WorkArgs map[string][]string
+
+func (w *WorkArgs) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		if n.Tag == "!!null" || n.Value == "" {
+			*w = nil
+			return nil
+		}
+		*w = WorkArgs{"": {n.Value}}
+		return nil
+	case yaml.SequenceNode:
+		var l []string
+		if err := n.Decode(&l); err != nil {
+			return err
+		}
+		if len(l) > 0 {
+			*w = WorkArgs{"": l}
+		} else {
+			*w = nil
+		}
+		return nil
+	case yaml.MappingNode:
+		var m map[string]KeyList
+		if err := n.Decode(&m); err != nil {
+			return err
+		}
+		out := make(WorkArgs, len(m))
+		for k, v := range m {
+			if len(v) > 0 {
+				out[k] = []string(v)
+			}
+		}
+		if len(out) > 0 {
+			*w = out
+		} else {
+			*w = nil
+		}
+		return nil
+	default:
+		return fmt.Errorf("work_args must be a list or a map by agent")
+	}
+}
+
+func (w WorkArgs) MarshalYAML() (any, error) {
+	if len(w) == 1 {
+		if l, ok := w[""]; ok {
+			return l, nil
+		}
+	}
+	return map[string][]string(w), nil
+}
+
+// Clone returns a deep copy with empty argument entries removed.
+func (w WorkArgs) Clone() WorkArgs {
+	if len(w) == 0 {
+		return nil
+	}
+	out := make(WorkArgs, len(w))
+	for k, v := range w {
+		if clean := slices.DeleteFunc(slices.Clone(v), func(a string) bool { return a == "" }); len(clean) > 0 {
+			out[k] = clean
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// For returns the arguments for agent kind, with empty entries removed. An
+// unnamed list (from a flat YAML sequence) applies only to defaultAgent.
+func (w WorkArgs) For(kind, defaultAgent string) []string {
+	args, ok := w[kind]
+	if !ok && kind == defaultAgent {
+		args = w[""]
+	}
+	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "" })
 }
 
 // Load reads the first config that exists; path "" uses the defaults.

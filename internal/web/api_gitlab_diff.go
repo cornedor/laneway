@@ -265,7 +265,7 @@ func init() {
 			return nil, httpError{http.StatusConflict, i18n.Tf("%s is %s", ref.Repo+"!"+strconv.Itoa(ref.Number), mr.State)}
 		}
 		w := workConfigOf(s)
-		path, pane, running, err := ui.StartMRReview(ctx, h, s.opt.GitLabRepos, slices.Collect(maps.Values(s.opt.Jira.Repos)), mr, ref, w.Agent, w.Args, w.Create)
+		path, pane, running, err := ui.StartMRReview(ctx, h, s.opt.GitLabRepos, slices.Collect(maps.Values(s.opt.Jira.Repos)), mr, ref, w.Agent, w.Args.For(w.Agent, w.Agent), w.Create)
 		if err != nil {
 			return nil, err
 		}

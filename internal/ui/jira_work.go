@@ -195,7 +195,7 @@ func (m *Model) submitWorkForm() tea.Cmd {
 	m.jiraStarting[key] = true
 	m.status = i18n.Tf("%s: starting work…", key)
 	project, _, _ := strings.Cut(key, "-")
-	args, prompt := workArgs(m.opts.workArgs, prompt, key)
+	args, prompt := workArgs(m.opts.workArgs.For(kind, m.opts.workAgent), prompt, key)
 	work := jiraWork(m.herdr, expandUserPath(m.jiraRepos[project]), m.opts.workBranch, branch, kind, key, iss.Type, iss.Summary,
 		args, prompt, m.opts.workCreate)
 	return func() tea.Msg {

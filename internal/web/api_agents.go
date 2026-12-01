@@ -475,7 +475,8 @@ func agentNew(ctx context.Context, s *Server, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	args, prompt := workArgs(workConfigOf(s).Args, b.Prompt, key)
+	cfg := workConfigOf(s)
+	args, prompt := workArgs(cfg.Args.For(kind, cfg.Agent), b.Prompt, key)
 	if err := startAgent(ctx, c, kind, agentName(key, time.Now()), pane, args, prompt); err != nil {
 		return nil, err
 	}
