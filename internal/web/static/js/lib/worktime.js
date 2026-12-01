@@ -36,6 +36,12 @@ export function dayStart(app, day) {
   const [hh, mm] = String((app.session && app.session.ui && app.session.ui.WorkdayStart) || '09:00').split(':').map(Number);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh || 0, mm || 0);
 }
+// Start of a worklog ending now, clamped to today's midnight so logging e.g. 2h
+// at 01:00 still lands on the day shown in the Date field.
+export function todayStart(secs, now = new Date()) {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return new Date(Math.max(midnight.getTime(), now.getTime() - secs * 1000));
+}
 export function targetSeconds(app) { return Math.round(Number(app.prefs.get('day_target', 8)) * 3600) || 8 * 3600; }
 const DAYS = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 export function workdays(app) {
@@ -70,8 +76,8 @@ export function logDialog(app, o) {
       let started = '';
       if (changedDay) {
         const d = parseYmd(date.value);
-        started = isoLocal(ymd(d) === ymd(new Date()) ? new Date(Date.now() - secs * 1000) : dayStart(app, d));
-      } else if (!o.edit) started = isoLocal(o.started || new Date(Date.now() - secs * 1000));
+        started = isoLocal(ymd(d) === ymd(new Date()) ? todayStart(secs) : dayStart(app, d));
+      } else if (!o.edit) started = isoLocal(o.started || todayStart(secs));
       const body = { Seconds: secs, Started: started };
       if (o.edit) { if (comment.value !== (o.comment || '')) body.Comment = comment.value; }
       else {
