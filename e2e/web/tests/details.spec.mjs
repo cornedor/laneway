@@ -45,6 +45,21 @@ test('a subtask, from the actions', async ({ page }) => {
   await expect(section(page, 'Child issues')).toContainText('Guest e-mail validation');
 });
 
+test('a new issue in an epic is no epic, after making one', async ({ page }) => {
+  await page.keyboard.press('n');
+  let dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await dialog.getByRole('combobox').nth(1).selectOption('Epic');
+  await dialog.getByPlaceholder(/^Summary/).fill('Core Web Vitals');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.locator('.iss .iss-title')).toHaveText('Core Web Vitals');
+  await page.keyboard.press('A');
+  await pick(page, 'New issue in this epic');
+  dialog = page.getByRole('dialog', { name: 'Create issue' });
+  const type = dialog.getByRole('combobox').nth(1);
+  await expect(type).not.toHaveValue('Epic');
+  await expect(type.locator('option', { hasText: /^Epic$/ })).toHaveCount(0);
+});
+
 test('w logs work, the work log has it', async ({ page }) => {
   await page.keyboard.press('w');
   const dialog = page.getByRole('dialog', { name: 'Log work on DEMO-4' });
