@@ -110,7 +110,9 @@ export async function openCreate(app, opts = {}) {
       if (my !== pseq) return;
       err.textContent = '';
       // A subtask offers only the subtask types, as the TUI's.
-      const all = opts.subtask && (t.Subtasks || []).length ? t.Subtasks : [...t.Types, ...(opts.parent ? t.Subtasks || [] : [])];
+      // A child is never an epic, as the TUI's: the type last made (an epic, say) is not offered under one.
+      const all = (opts.subtask && (t.Subtasks || []).length ? t.Subtasks : [...t.Types, ...(opts.parent ? t.Subtasks || [] : [])])
+        .filter(x => !opts.parent || !/^epic$/i.test(x.Name));
       if (!all.some(x => x.Name === type)) type = prefs.get('create.type.' + project, '');
       if (!all.some(x => x.Name === type)) type = (all.find(x => /^(task|story)$/i.test(x.Name)) || all[0] || {}).Name || '';
       typeSel.replaceChildren(...all.map(x => h('option', { value: x.Name, selected: x.Name === type }, x.Name)));
