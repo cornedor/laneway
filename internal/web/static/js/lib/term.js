@@ -7,7 +7,7 @@
 //
 // While it has focus a `terminal` key scope (modal) sits on top of everything: every key goes to the terminal
 // except LEAVE (ctrl+\, the TUI's agent_back), which calls onLeave. ctrl+shift+c copies the selection;
-// shift+enter sends ESC CR (alt+enter), a newline in Claude Code.
+// shift+enter sends kitty CSI 13;2u (herdr re-encodes it for the pane), a newline in Claude Code.
 import fonts from './fonts.js';
 import { T } from './i18n.js';
 import { kittyGraphics } from './kittygfx.js';
@@ -113,8 +113,8 @@ export async function terminal(host, { app, onState = () => {}, onLeave = () => 
       e.preventDefault(); return false;
     }
     if (e.ctrlKey && e.shiftKey && e.code === 'KeyV') return false; // the browser pastes (bracketed when the program asked)
-    if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { // a newline in Claude Code and co: alt+enter
-      if (e.type === 'keydown') { term.input('\x1b\r'); e.preventDefault(); }
+    if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { // a newline in Claude Code and co: shift+enter as CSI u (herdr re-encodes keys for the pane's keyboard mode)
+      if (e.type === 'keydown') { term.input('\x1b[13;2u'); e.preventDefault(); }
       return false;
     }
     return true;
