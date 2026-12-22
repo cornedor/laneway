@@ -144,6 +144,13 @@ body.panel-focus .lrow.sel { background: var(--bg-3); box-shadow: inset 3px 0 va
 
 /* time machine / closed sprint banner */
 .bd-banner { padding: .357rem var(--pad); background: var(--accent-bg); color: var(--accent); border-bottom: 1px solid var(--accent); font-size: .857rem; }
+/* filters that hide every card: said over the empty lanes, taking no room, so they stay put; a pill as the selection bar's */
+.bd-hint { position: relative; z-index: 4; height: 0; display: flex; justify-content: center; align-items: flex-start; pointer-events: none; }
+.bd-hint[hidden] { display: none; }
+.bd-hint > div { box-sizing: border-box; max-width: calc(100% - 2 * var(--pad)); margin-top: clamp(5rem, 20vh, 14rem); padding: .286rem .286rem .286rem 1rem; display: flex; align-items: center; gap: .857rem; pointer-events: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 6px 20px rgb(0 0 0 / .12); }
+.bd-hint span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-hint .btn { flex: none; border-radius: 999px; }
+.bd-hint:not([hidden]) + .bd-main .bd-lane-body.empty::after { content: none; }
 
 /* swimlanes: bands of one row of cells per group */
 .bd-swim { position: absolute; inset: 0; overflow: auto; padding: 0 var(--pad) var(--pad); overscroll-behavior: contain; }

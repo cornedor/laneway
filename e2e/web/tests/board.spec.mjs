@@ -34,6 +34,38 @@ test('the filter and a quick filter narrow the cards', async ({ page }) => {
   for (const c of await page.locator('.bd-lanes .card:visible').all()) await expect(c.locator('.ctype')).toHaveAttribute('title', 'Bug');
 });
 
+test('filters that hide every card say so, and clear', async ({ page }) => {
+  const hint = page.locator('.bd-hint > div'), cards = page.locator('.bd-lanes .card:visible');
+  const query = '?' + new URLSearchParams({ sprint: 'jql:key in (DEMO-3, DEMO-5)', vname: 'Two' });
+  await page.goto(new URL('/board/DEMO' + query, page.url()).href);
+  await expect(cards).toHaveCount(2);
+  await expect(hint).toBeHidden();
+  const lanes = await page.locator('.bd-lanes').boundingBox();
+  await page.locator('.bd-filter').fill('zzz');
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText('2 issues hidden by zzz');
+  expect(await page.locator('.bd-lanes').boundingBox()).toEqual(lanes); // it floats: the lanes stay put
+  await page.locator('.bd-filter').fill('');
+  await expect(hint).toBeHidden();
+
+  // Mine is remembered: a reload opens on it. Neither card is the demo user's.
+  await page.locator('.fchip', { hasText: 'Mine' }).click();
+  await expect(hint).toContainText('2 issues hidden by Mine');
+  await page.reload();
+  await expect(hint).toContainText('2 issues hidden by Mine');
+  await expect(cards).toHaveCount(0);
+  await hint.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(hint).toBeHidden();
+  await expect(cards).toHaveCount(2);
+
+  // A quick filter is Jira's to answer: no count.
+  await page.locator('.fchip', { hasText: 'Bugs' }).click();
+  await expect(hint).toContainText('No card matches the filters');
+  await page.keyboard.press('0');
+  await expect(hint).toBeHidden();
+  await expect(cards).toHaveCount(2);
+});
+
 test('the assignee picker: a name picks it alone, the box ticks', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   const row = name => dialog.locator('.pick-row', { hasText: name });

@@ -85,9 +85,10 @@ export default function mount(el, { app, params, query, scope, context, toolbar,
   const stats = h('span.bd-stats.dim'), sprintEl = h('span.bd-sprint.dim');
   const bar = h('div.bd-bar', chips, h('span.sp'), filterBox(filterIn, () => openBuilder()), stats);
   const banner = h('div.bd-banner', { hidden: true });
+  const hint = h('div.bd-hint', { role: 'status', hidden: true });
   const main = h('div.bd-main');
   const selbar = selBar({ edit: () => bulk(), clear: () => clearMarks() });
-  const root = h('div.bd', bar, banner, main, selbar.el);
+  const root = h('div.bd', bar, banner, hint, main, selbar.el);
   el.append(root);
   const bdMsg = text => clear(main).append(h('div.empty', text));
 
@@ -171,6 +172,22 @@ export default function mount(el, { app, params, query, scope, context, toolbar,
     cq.words(S.text).forEach((w, i) => kids.push(h('button.fchip.term', { dataset: { term: i }, title: T('Remove %s', w) }, w, icon('x'))));
     if (anyFilter()) kids.push(h('button.fchip.clear', { dataset: { act: 'clear' }, title: T('Clear filters  (0)') }, icon('x'), T('clear'), keyHint('0')));
     clear(chips).append(...kids);
+    renderHint();
+  }
+  // Filters that leave no card at all say so: a remembered one looks like an empty board otherwise. Quick filters are
+  // asked of Jira, so what they hide has no count. Not on the standup's board: a person without cards is no surprise there.
+  function renderHint() {
+    const n = (S.base || []).length;
+    let t = '';
+    if (!embed && S.loaded && S.base && !S.visible.length) {
+      if (n) t = Tn(n, '%d issue hidden by %s', '%d issues hidden by %s', n, [S.mine && T('Mine'), S.who != null && whoLabel(S.who, whoName), S.text.trim()].filter(Boolean).join(', '));
+      else if (S.qf.size && !S.cards.length) t = T('No card matches the filters');
+    }
+    hint.hidden = !t;
+    if (hint.dataset.t === t) return; // the same: a screen reader needn't hear it again
+    hint.dataset.t = t;
+    clear(hint);
+    if (t) hint.append(h('div', h('span', t), h('button.btn', { title: T('Clear filters  (0)'), onclick: () => clearFilters() }, T('Clear filters'), keyHint('0'))));
   }
   const whoName = id => {
     if (id === '-') return T('Unassigned');
@@ -231,7 +248,7 @@ export default function mount(el, { app, params, query, scope, context, toolbar,
     clear(sprintEl).append(...kids);
   }
   function renderStats() {
-    renderSprint();
+    renderSprint(); renderHint();
     const vis = S.visible;
     let pts = 0;
     for (const c of vis) pts += Number(c.Points) || 0;
