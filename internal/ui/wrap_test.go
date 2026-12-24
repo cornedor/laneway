@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/cornedor/laneway/internal/textwidth"
+	"github.com/cornedor/termkit/textwidth"
 )
 
 func TestWrapPanel(t *testing.T) {

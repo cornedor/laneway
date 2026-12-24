@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/cornedor/adf"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // mentioned is each person a's description and comments mention, once per

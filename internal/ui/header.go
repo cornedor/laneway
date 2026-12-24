@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/cornedor/laneway/internal/i18n"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // The board's header rows as segments: what each draws and what a click on

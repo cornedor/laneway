@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // Boards, sprints and board issues, for the Jira tab (internal/ui/jiratab.go).

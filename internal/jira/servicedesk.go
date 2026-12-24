@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/cornedor/adf"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // Service desk requests, through Jira Service Management's API

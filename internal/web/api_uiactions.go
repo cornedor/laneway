@@ -19,7 +19,7 @@ import (
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 	"github.com/cornedor/laneway/internal/llm"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // Your own actions (ui.actions) run here with the issue as JSON on stdin and

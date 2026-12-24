@@ -18,7 +18,7 @@ import (
 	"github.com/cornedor/laneway/internal/config"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
-	"github.com/cornedor/laneway/internal/opener"
+	"github.com/cornedor/termkit/opener"
 )
 
 // errCancelled is setup ended with ctrl+d.

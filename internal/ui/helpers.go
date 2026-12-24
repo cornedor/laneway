@@ -12,9 +12,9 @@ import (
 
 	"github.com/cornedor/emoji"
 	"github.com/cornedor/laneway/internal/i18n"
-	"github.com/cornedor/laneway/internal/opener"
-	"github.com/cornedor/laneway/internal/textwidth"
 	"github.com/cornedor/laneway/internal/work"
+	"github.com/cornedor/termkit/opener"
+	"github.com/cornedor/termkit/textwidth"
 )
 
 // Helpers and styles lifted from matterbox's view/model code.

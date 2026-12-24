@@ -18,7 +18,7 @@ import (
 
 	"github.com/cornedor/laneway/internal/herdr"
 	"github.com/cornedor/laneway/internal/jira"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // ctrl+g swaps the board for the agents: every herdr agent on an issue, a

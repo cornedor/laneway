@@ -3,7 +3,7 @@ package editor
 import (
 	"unicode"
 
-	"github.com/cornedor/laneway/internal/textwidth"
+	"github.com/cornedor/termkit/textwidth"
 )
 
 // characterLeft moves one character (grapheme cluster) left, crossing to the end of the previous

@@ -23,9 +23,9 @@ import (
 
 	"github.com/emersion/go-ical"
 
-	"github.com/cornedor/laneway/internal/safeterm"
 	"github.com/cornedor/laneway/internal/timesheet"
 	"github.com/cornedor/laneway/internal/work"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // Meeting is a stretch of your calendar.

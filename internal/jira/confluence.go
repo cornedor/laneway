@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/cornedor/adf"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // Confluence pages linked from an issue, read as markdown with the site's

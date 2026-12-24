@@ -12,7 +12,7 @@ import (
 
 	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // The wiki: Confluence's spaces, their page trees, a page to read, write

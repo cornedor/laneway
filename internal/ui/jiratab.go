@@ -23,8 +23,8 @@ import (
 	"github.com/cornedor/laneway/internal/index"
 	"github.com/cornedor/laneway/internal/jira"
 	"github.com/cornedor/laneway/internal/lanes"
-	"github.com/cornedor/laneway/internal/safeterm"
-	"github.com/cornedor/laneway/internal/viewport"
+	"github.com/cornedor/termkit/safeterm"
+	"github.com/cornedor/termkit/viewport"
 )
 
 // The board: one board of one project, as swim lanes or a list, with the

@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/cornedor/laneway/internal/forge"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // The review half of the GitLab provider: the merge request's full diff, the
