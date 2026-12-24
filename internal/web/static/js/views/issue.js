@@ -5,7 +5,7 @@
 import { h, clear, delegate } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { css } from '../lib/css.js';
-import { render as md } from '../lib/md.js';
+import { render as md } from '../lib/adf.js';
 import { mdEdit } from '../lib/mdedit.js';
 import { postComment } from '../lib/comment.js';
 import { issueActions } from './actions.js';

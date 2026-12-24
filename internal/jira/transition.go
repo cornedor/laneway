@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/cornedor/adf"
 )
 
 // Moving an issue with the fields its workflow asks for. Jira's transition
@@ -94,7 +96,7 @@ type Value struct {
 	Options []Option // option, options
 	// Doc is a doc's (or comment's) ADF, the web's visual editor's, in place of Text.
 	Doc json.RawMessage `json:",omitempty"`
-	// Kept are the nodes Text's placeholder lines name (EditableDescription's).
+	// Kept are the nodes Text's placeholder lines name (adf.ToEditable's).
 	Kept []json.RawMessage `json:",omitempty"`
 }
 
@@ -110,7 +112,7 @@ func (v Value) Clears() bool {
 }
 
 // hasContent reports whether doc is an ADF document with content.
-func hasContent(doc json.RawMessage) bool { d, err := CheckDoc(doc); return err == nil && d != nil }
+func hasContent(doc json.RawMessage) bool { d, err := adf.Check(doc); return err == nil && d != nil }
 
 // TransitionsMeta lists the moves offered on an issue, with screen fields.
 func (c *Client) TransitionsMeta(ctx context.Context, key string) ([]TransitionMeta, error) {
@@ -310,7 +312,7 @@ func DecodeValue(kind string, raw json.RawMessage) Value {
 		}
 	case KindDoc:
 		if json.Unmarshal(raw, &v.Text) != nil {
-			v.Text = adfToMarkdown(raw) // v3 returns multi-line text as ADF
+			v.Text = adf.ToMarkdown(raw) // v3 returns multi-line text as ADF
 		}
 	case KindOption, KindOptions:
 		var one struct {
@@ -402,7 +404,7 @@ func EncodeValue(kind string, v Value) (any, bool, error) {
 		return id, true, err
 	case KindDoc:
 		if len(v.Doc) > 0 && string(v.Doc) != "null" {
-			d, err := CheckDoc(v.Doc)
+			d, err := adf.Check(v.Doc)
 			if err != nil || d == nil {
 				return nil, true, err
 			}
@@ -411,7 +413,7 @@ func EncodeValue(kind string, v Value) (any, bool, error) {
 		if strings.TrimSpace(v.Text) == "" {
 			return nil, true, nil
 		}
-		return MarkdownToADFKept(v.Text, append(slices.Clone(v.Kept), MentionNodes(v.Users)...)), true, nil
+		return adf.FromMarkdownKept(v.Text, append(slices.Clone(v.Kept), MentionNodes(v.Users)...)), true, nil
 	case KindOption:
 		if len(v.Options) == 0 {
 			return nil, true, nil
@@ -427,13 +429,13 @@ func EncodeValue(kind string, v Value) (any, bool, error) {
 	return nil, false, nil
 }
 
-// MentionNodes are users as the kept mentions MarkdownToADFKept turns
+// MentionNodes are users as the kept mentions adf.FromMarkdownKept turns
 // their "@Name" into.
 func MentionNodes(users []User) []json.RawMessage {
 	var out []json.RawMessage
 	for _, u := range users {
 		if u.AccountID != "" && u.DisplayName != "" {
-			out = append(out, MentionNode("mention", map[string]any{"id": u.AccountID, "text": "@" + u.DisplayName}))
+			out = append(out, adf.InlineNode("mention", map[string]any{"id": u.AccountID, "text": "@" + u.DisplayName}))
 		}
 	}
 	return out
@@ -445,7 +447,7 @@ func MentionNodes(users []User) []json.RawMessage {
 func (c *Client) TransitionWith(ctx context.Context, key, transitionID string, fields map[string]any, comment string) error {
 	var doc any
 	if strings.TrimSpace(comment) != "" {
-		doc = textToADF(comment, nil)
+		doc = adf.FromText(comment, nil)
 	}
 	return c.TransitionWithDoc(ctx, key, transitionID, fields, doc)
 }

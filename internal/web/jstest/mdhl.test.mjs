@@ -89,7 +89,7 @@ test('lines: block classes and groups', () => {
   assert.match(ls[2].h, /^<span class="td">/);
 });
 
-test('lines: placeholders desc.go writes', () => {
+test('lines: placeholders adf.ToEditable writes', () => {
   const ls = lines(['<!-- keep:1 mediaSingle: move or delete this line -->', '<!-- block:2 columns -->', 'c', '<!-- /block -->', '<!-- table:3 numbered -->', '<!-- card: https://x.io/c -->'].join('\n'));
   assert.deepEqual(ls.map(l => l.c), ['keep atom', 'tag blo', ' ex', 'tag pnc ex', 'tag shell', 'card atom']);
   assert.match(ls[0].h, /data-l="image"/);

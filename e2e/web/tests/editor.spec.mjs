@@ -9,9 +9,9 @@ test.beforeEach(async ({ page, app }) => { await page.goto(app.url); });
 // open puts an editor on content in the page, the caret at the start of the paragraph at.
 async function open(page, at, ...content) {
   await page.evaluate(async ([content, at]) => {
-    const { rte } = await import('/js/lib/rte.js');
-    const { TextSelection } = await import('/vendor/prosemirror/prosemirror-state.js');
-    const r = window.editor = rte({ doc: { type: 'doc', version: 1, content }, api: {} });
+    const { rte } = await import('/adf/js/rte.js');
+    const { TextSelection } = await import('/adf/third_party/prosemirror/prosemirror-state.js');
+    const r = window.editor = rte({ doc: { type: 'doc', version: 1, content } });
     // Over the app, which keeps its own page.
     const over = document.querySelector('#editor-test') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'editor-test' }));
     over.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff';

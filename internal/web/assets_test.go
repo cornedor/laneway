@@ -1,15 +1,13 @@
 package web
 
 import (
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
 func TestAssetsETagAndTypes(t *testing.T) {
-	sub, _ := fs.Sub(staticFS, "static")
-	srv := httptest.NewServer(assets(sub))
+	srv := httptest.NewServer(assets())
 	defer srv.Close()
 
 	get := func(path, enc, inm string) *http.Response {
@@ -25,7 +23,7 @@ func TestAssetsETagAndTypes(t *testing.T) {
 		res.Body.Close()
 		return res
 	}
-	for path, want := range map[string]string{"/js/app.js": "text/javascript; charset=utf-8", "/css/base.css": "text/css; charset=utf-8", "/": "text/html; charset=utf-8"} {
+	for path, want := range map[string]string{"/js/app.js": "text/javascript; charset=utf-8", "/adf/js/md.js": "text/javascript; charset=utf-8", "/css/base.css": "text/css; charset=utf-8", "/": "text/html; charset=utf-8"} {
 		res := get(path, "gzip", "")
 		if res.StatusCode != 200 || res.Header.Get("Content-Type") != want {
 			t.Errorf("%s: %d %q", path, res.StatusCode, res.Header.Get("Content-Type"))
@@ -46,8 +44,7 @@ func TestAssetsETagAndTypes(t *testing.T) {
 
 // A page of the app (a reload, a link from elsewhere) gets the shell; a missing file or API path stays a 404.
 func TestAssetsAppPaths(t *testing.T) {
-	sub, _ := fs.Sub(staticFS, "static")
-	srv := httptest.NewServer(assets(sub))
+	srv := httptest.NewServer(assets())
 	defer srv.Close()
 	for path, want := range map[string]int{"/board/ABC/1": 200, "/issue/ABC-1": 200, "/mr": 200, "/api/nope": 404, "/api": 404, "/js/nope.js": 404} {
 		res, err := http.Get(srv.URL + path)

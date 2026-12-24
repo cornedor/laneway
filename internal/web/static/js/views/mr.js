@@ -13,7 +13,7 @@ import { h, clear, delegate, safe, openURL } from '../lib/dom.js';
 import { css } from '../lib/css.js';
 import { icon } from '../lib/icons.js';
 import { ago, isZero, duration } from '../lib/fmt.js';
-import { render as md } from '../lib/md.js';
+import { render as md } from '../lib/adf.js';
 import { stateBadge, issueKeys, pipeline, pipelineMini, approvals, mrHref, glyph, running, signInHelp } from '../lib/mr.js';
 import { T, Tn } from '../lib/i18n.js';
 import { isMod, keyHint, modText } from '../lib/keys.js';

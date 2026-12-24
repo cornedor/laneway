@@ -2,7 +2,7 @@
 // development section and the merge requests screen share: its state, the Jira issues it names, the pipeline as a
 // flow of stages, the approvals, and the summary an unfolded row shows. Styles: dev.css.
 import { h, safe } from './dom.js';
-import { render as md } from './md.js';
+import { render as md } from './adf.js';
 import { icon } from './icons.js';
 import { ago, isZero, duration } from './fmt.js';
 import { T, Tn } from './i18n.js';

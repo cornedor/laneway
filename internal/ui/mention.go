@@ -10,8 +10,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/cornedor/adf"
+	"github.com/cornedor/emoji"
 	"github.com/cornedor/laneway/internal/editor"
-	"github.com/cornedor/laneway/internal/emoji"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 	"github.com/cornedor/laneway/internal/textwidth"
@@ -232,7 +233,7 @@ func (m *Model) acceptMention(u jira.User) {
 	case m.jiraCommentActive:
 		m.jiraCommentMentions = append(m.jiraCommentMentions, who)
 	case m.descEdit != nil: // kept with the markdown, saved as a mention
-		m.descEdit.kept = append(m.descEdit.kept, jira.MentionNode("mention", map[string]any{"id": u.AccountID, "text": "@" + u.DisplayName}))
+		m.descEdit.kept = append(m.descEdit.kept, adf.InlineNode("mention", map[string]any{"id": u.AccountID, "text": "@" + u.DisplayName}))
 	default:
 		m.jiraForm.create.mentions = append(m.jiraForm.create.mentions, who)
 	}

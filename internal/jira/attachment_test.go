@@ -191,19 +191,3 @@ func TestResolveMediaByID(t *testing.T) {
 		t.Errorf("resolveMedia =\n%s\nwant\n%s", got, want)
 	}
 }
-
-func TestMediaTitle(t *testing.T) {
-	for _, c := range []struct {
-		attrs map[string]any
-		want  string
-	}{
-		{map[string]any{"layout": "center"}, ""},
-		{map[string]any{"layout": "wrap-left", "width": 320.0, "widthType": "pixel"}, ` "320px wrap-left"`},
-		{map[string]any{"layout": "center", "width": 66.5}, ` "66.5%"`},
-		{map[string]any{"layout": "bad layout"}, ""},
-	} {
-		if got := mediaTitle(c.attrs); got != c.want {
-			t.Errorf("mediaTitle(%v) = %q, want %q", c.attrs, got, c.want)
-		}
-	}
-}

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/cornedor/emoji"
 	"github.com/cornedor/laneway/internal/editor"
-	"github.com/cornedor/laneway/internal/emoji"
 )
 
 // ":" completion, after matterbox's: ":" at a word's start and two or more

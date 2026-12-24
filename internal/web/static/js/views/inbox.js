@@ -4,7 +4,7 @@ import { css } from '../lib/css.js';
 import { vlist } from '../lib/vlist.js';
 import { rowPx, px14, onChange as onMetrics } from '../lib/metrics.js';
 import { ago, dateTime } from '../lib/fmt.js';
-import { render as md } from '../lib/md.js';
+import { render as md } from '../lib/adf.js';
 import { mdEdit } from '../lib/mdedit.js';
 import { postComment } from '../lib/comment.js';
 import { stateOf, latest, unreadCount, setBadge } from '../lib/inbox.js';

@@ -20,25 +20,19 @@ var (
 
 func serviceWorker() []byte {
 	swOnce.Do(func() {
-		root, _ := fs.Sub(staticFS, "static")
-		src, err := fs.ReadFile(root, "sw.js")
+		src, err := fs.ReadFile(staticFS, "static/sw.js")
 		if err != nil {
 			return
 		}
 		sum := sha256.New()
 		var files []string
-		_ = fs.WalkDir(root, ".", func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return nil
-			}
-			b, _ := fs.ReadFile(root, p)
+		eachFile(func(p string, b []byte) {
 			sum.Write([]byte(p))
 			sum.Write(b)
-			// fonts and the terminal's vendor/ are cached on first use
-			if p != "sw.js" && p != "index.html" && !strings.HasPrefix(p, "fonts/") && !strings.HasPrefix(p, "vendor/") {
+			// fonts, the terminal's vendor/ and the editor's adf/third_party/ are cached on first use
+			if p != "sw.js" && p != "index.html" && !strings.HasPrefix(p, "fonts/") && !strings.HasPrefix(p, "vendor/") && !strings.HasPrefix(p, "adf/third_party/") {
 				files = append(files, "/"+p)
 			}
-			return nil
 		})
 		sort.Strings(files)
 		list, _ := json.Marshal(append([]string{"/"}, files...))
@@ -67,8 +61,7 @@ func init() {
 // everyone: laneway web for many people hands them out before a sign-in,
 // so the worker can keep the shell, and a page from it signs in (api.js).
 func Static() http.Handler {
-	sub, _ := fs.Sub(staticFS, "static")
-	files := assets(sub)
+	files := assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/sw.js" {
 			serveWorker(w, r)

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 	"github.com/cornedor/laneway/internal/ui"
@@ -145,7 +146,7 @@ func init() {
 		}
 		var doc json.RawMessage
 		if given(b.Doc) {
-			if doc, err = jira.CheckDoc(b.Doc); err != nil {
+			if doc, err = adf.Check(b.Doc); err != nil {
 				return nil, badRequest(err.Error())
 			}
 		} else if strings.TrimSpace(b.Markdown) != "" {
@@ -359,7 +360,7 @@ func issueKey(r *http.Request) (string, error) {
 // editable is a document to edit: Doc as Jira has it (null when empty), for
 // the visual editor, and as markdown. When markdown can't carry it,
 // Editable is false, Reason says why and Markdown is empty. Base marks the
-// document (jira.DocBase), for the save to check.
+// document (adf.Fingerprint), for the save to check.
 type editable struct {
 	Doc      json.RawMessage
 	Markdown string
@@ -374,14 +375,14 @@ func editableOf(raw json.RawMessage) editable {
 	if len(doc) == 0 {
 		doc = json.RawMessage("null")
 	}
-	ed, err := jira.EditableDescription(raw)
+	ed, err := adf.ToEditable(raw)
 	if err != nil {
-		return editable{Doc: doc, Reason: err.Error(), Base: jira.DocBase(raw)}
+		return editable{Doc: doc, Reason: err.Error(), Base: adf.Fingerprint(raw)}
 	}
 	if ed.Kept == nil {
 		ed.Kept = []json.RawMessage{}
 	}
-	return editable{Doc: doc, Markdown: ed.Markdown, Kept: ed.Kept, Editable: true, Base: jira.DocBase(raw)}
+	return editable{Doc: doc, Markdown: ed.Markdown, Kept: ed.Kept, Editable: true, Base: adf.Fingerprint(raw)}
 }
 
 // docField is a field /doc edits: a custom one, or environment.

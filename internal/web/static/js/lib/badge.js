@@ -1,4 +1,4 @@
-// Avatar and status pill: plain DOM, for modules that can't load ui.js (md.js, under node too).
+// Avatar and status pill: plain DOM, for modules that can't load ui.js (lib/adf.js).
 import { h } from './dom.js';
 import { initials, hue } from './fmt.js';
 import { T } from './i18n.js';

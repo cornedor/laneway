@@ -6,7 +6,7 @@
 //
 // Cloud only: authentication is HTTP Basic with an account email and an API
 // token (id.atlassian.com → API tokens), and descriptions come back as ADF
-// (Atlassian Document Format) JSON, which adfToMarkdown flattens to markdown.
+// (Atlassian Document Format) JSON, which adf.ToMarkdown flattens to markdown.
 package jira
 
 import (
@@ -32,6 +32,7 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/safeterm"
 )
 
@@ -285,10 +286,7 @@ type Comment struct {
 // Mention names a user to ping in a comment. AddComment turns it into a real
 // ADF mention node — the only form Jira notifies on; plain "@name" text does
 // not.
-type Mention struct {
-	AccountID   string
-	DisplayName string
-}
+type Mention = adf.Mention
 
 // Option is a pickable choice with a stable id and a human label — a workflow
 // transition (id = transition id, Name = the resulting status) or a priority.
@@ -359,7 +357,7 @@ type user struct {
 }
 
 // apiComment mirrors one entry of the issue's inline comment field. Body is the
-// ADF document, flattened to markdown via adfToMarkdown.
+// ADF document, flattened to markdown via adf.ToMarkdown.
 type apiComment struct {
 	ID       string          `json:"id"`
 	ParentID json.RawMessage `json:"parentId"` // undocumented: string or number, often absent
@@ -880,7 +878,7 @@ func (c *Client) toIssue(a apiIssue, files map[string]string, media map[string]A
 		Key:         a.Key,
 		Summary:     safeterm.Line(a.Fields.Summary),
 		URL:         c.BrowseURL(a.Key),
-		Description: safeterm.Text(adfWithFiles(a.Fields.Description, files)),
+		Description: safeterm.Text(adf.ToMarkdownWithFiles(a.Fields.Description, files)),
 		Assignee:    "Unassigned",
 	}
 	for _, l := range a.Fields.Labels {
@@ -917,7 +915,7 @@ func (c *Client) toIssue(a apiIssue, files map[string]string, media map[string]A
 	if a.Fields.Comment != nil {
 		iss.CommentTotal = a.Fields.Comment.Total
 		for _, ac := range a.Fields.Comment.Comments {
-			cm := Comment{ID: ac.ID, ParentID: looseID(ac.ParentID), Raw: ac.Body, Body: safeterm.Text(resolveMedia(adfWithFiles(ac.Body, files), iss.Attachments, media)), Visibility: ac.visibility()}
+			cm := Comment{ID: ac.ID, ParentID: looseID(ac.ParentID), Raw: ac.Body, Body: safeterm.Text(resolveMedia(adf.ToMarkdownWithFiles(ac.Body, files), iss.Attachments, media)), Visibility: ac.visibility()}
 			if ac.Author != nil {
 				cm.Author = safeterm.Line(ac.Author.DisplayName)
 				cm.AuthorID = ac.Author.AccountID
@@ -1350,7 +1348,7 @@ func (c *Client) EditLabels(ctx context.Context, key string, add, remove []strin
 
 // AddComment posts text as a new comment on the issue, then invalidates the
 // cache so the next Get includes it. text is plain (blank lines separate
-// paragraphs, "> " lines become a blockquote — see textToADF); when mention is
+// paragraphs, "> " lines become a blockquote — see adf.FromText); when mention is
 // non-nil the comment opens with a real @mention of that user, which is what a
 // reply uses to actually notify them.
 func (c *Client) AddComment(ctx context.Context, key, text string, mention *Mention) error {
@@ -1495,8 +1493,8 @@ func (c *Client) AddCommentMentions(ctx context.Context, key, text string, menti
 
 // CommentADF is the document AddCommentMentions posts for text.
 func CommentADF(text string, mention *Mention, inline []Mention) json.RawMessage {
-	doc := textToADF(text, mention)
-	inlineMentions(doc, inline)
+	doc := adf.FromText(text, mention)
+	adf.LinkMentions(doc, inline)
 	b, _ := json.Marshal(doc)
 	return b
 }
@@ -1518,9 +1516,9 @@ func (c *Client) HasComment(ctx context.Context, key string, doc json.RawMessage
 	if err := c.do(ctx, http.MethodGet, path, key, nil, &resp); err != nil {
 		return false, err
 	}
-	want := strings.Fields(adfToMarkdown(doc))
+	want := strings.Fields(adf.ToMarkdown(doc))
 	for _, ac := range resp.Comments {
-		if ac.Author != nil && ac.Author.AccountID == me.AccountID && slices.Equal(strings.Fields(adfToMarkdown(ac.Body)), want) {
+		if ac.Author != nil && ac.Author.AccountID == me.AccountID && slices.Equal(strings.Fields(adf.ToMarkdown(ac.Body)), want) {
 			return true, nil
 		}
 	}

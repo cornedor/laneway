@@ -2,7 +2,7 @@
 // the answer goes to the issue's comment composer to edit, so nothing is written until you post it.
 import { h, clear } from './dom.js';
 import { css } from './css.js';
-import { render } from './md.js';
+import { render } from './adf.js';
 import { target } from './timer.js';
 import { T } from './i18n.js';
 import { keyHint, modText } from './keys.js';

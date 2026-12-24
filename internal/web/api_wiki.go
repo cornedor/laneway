@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 )
@@ -46,7 +47,7 @@ func (b wikiBody) doc() (json.RawMessage, error) {
 	if given(b.Doc) {
 		return b.Doc, nil
 	}
-	return json.Marshal(jira.MarkdownToADFKept(b.Markdown, b.Kept))
+	return json.Marshal(adf.FromMarkdownKept(b.Markdown, b.Kept))
 }
 
 func init() {

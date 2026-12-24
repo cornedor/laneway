@@ -12,6 +12,8 @@ require (
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/charmbracelet/x/vt v0.1.2
 	github.com/coder/websocket v1.8.16
+	github.com/cornedor/adf v0.1.0
+	github.com/cornedor/emoji v0.1.0
 	github.com/creack/pty v1.1.24
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608
 	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06

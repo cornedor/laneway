@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 )
@@ -556,7 +557,7 @@ func encodeFields(fs []fieldVal) (map[string]any, jira.Value, error) {
 // commentDoc is markdown as a comment's document, each "@Name" of people a
 // mention.
 func commentDoc(ctx context.Context, s *Server, md string, people []jira.User) map[string]any {
-	return jira.MarkdownToADFKept(s.Client().EmbedImages(ctx, md), jira.MentionNodes(people))
+	return adf.FromMarkdownKept(s.Client().EmbedImages(ctx, md), jira.MentionNodes(people))
 }
 
 // transitionWith moves the issue writing the form's fields and comment in
@@ -580,13 +581,13 @@ func transitionWith(ctx context.Context, s *Server, r *http.Request) (any, error
 	iss, _ := s.Client().Get(ctx, key)
 	var doc any
 	if given(comment.Doc) {
-		if d, err := jira.CheckDoc(comment.Doc); err != nil {
+		if d, err := adf.Check(comment.Doc); err != nil {
 			return nil, badRequest(err.Error())
 		} else if d != nil {
 			doc = d
 		}
 	} else if strings.TrimSpace(comment.Text) != "" {
-		doc = jira.MarkdownToADFKept(s.Client().EmbedImages(ctx, comment.Text), append(comment.Kept, jira.MentionNodes(comment.Users)...))
+		doc = adf.FromMarkdownKept(s.Client().EmbedImages(ctx, comment.Text), append(comment.Kept, jira.MentionNodes(comment.Users)...))
 	}
 	if err := s.Client().TransitionWithDoc(ctx, key, b.ID, fields, doc); err != nil {
 		return nil, err
@@ -612,7 +613,7 @@ func cloneDraft(ctx context.Context, s *Server, r *http.Request) (any, error) {
 		return nil, err
 	}
 	out := map[string]any{"Project": d.Project, "Type": d.Type, "Summary": d.Summary, "Parent": d.Parent, "DescriptionDoc": d.DescriptionADF}
-	if ed, err := jira.EditableDescription(d.DescriptionADF); err != nil {
+	if ed, err := adf.ToEditable(d.DescriptionADF); err != nil {
 		out["Note"] = i18n.Tf("The description is copied from %s as it is.", key)
 	} else {
 		out["Description"] = ed.Markdown
@@ -653,13 +654,13 @@ func createIssue(ctx context.Context, s *Server, r *http.Request) (any, error) {
 		}
 	}
 	if given(b.DescriptionDoc) {
-		doc, err := jira.CheckDoc(b.DescriptionDoc)
+		doc, err := adf.Check(b.DescriptionDoc)
 		if err != nil {
 			return nil, badRequest(err.Error())
 		}
 		in.Description, in.DescriptionADF = "", doc
 	} else if len(b.DescriptionKept) > 0 && strings.TrimSpace(b.Description) != "" {
-		doc, err := json.Marshal(jira.MarkdownToADFKept(b.Description, b.DescriptionKept))
+		doc, err := json.Marshal(adf.FromMarkdownKept(b.Description, b.DescriptionKept))
 		if err != nil {
 			return nil, err
 		}
@@ -698,14 +699,14 @@ func cloneInput(ctx context.Context, c *jira.Client, key, desc string) (jira.New
 	if err != nil {
 		return in, err
 	}
-	ed, err := jira.EditableDescription(in.DescriptionADF)
+	ed, err := adf.ToEditable(in.DescriptionADF)
 	switch {
 	case err != nil && strings.TrimSpace(desc) == "":
 	case err == nil && desc == ed.Markdown:
 	case strings.TrimSpace(desc) == "":
 		in.DescriptionADF = nil
 	default:
-		raw, err := json.Marshal(jira.MarkdownToADFKept(desc, ed.Kept))
+		raw, err := json.Marshal(adf.FromMarkdownKept(desc, ed.Kept))
 		if err != nil {
 			return in, err
 		}

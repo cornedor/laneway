@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 	"github.com/cornedor/laneway/internal/ui"
@@ -26,7 +27,7 @@ const draftPrefix = "jira_tab:draft:"
 // a draft whose markdown it changed since comes back as that markdown.
 const docPrefix = "laneway:draftdoc:"
 
-// docBase is a draft's Base: none, or a jira.DocBase.
+// docBase is a draft's Base: none, or an adf.Fingerprint.
 var docBase = regexp.MustCompile(`^[0-9a-f]{0,64}$`)
 
 var draftID = regexp.MustCompile(`^(comment|desc):([A-Z][A-Z0-9_]*-[0-9]+)(:comment:[0-9]+|:field:[A-Za-z0-9_]+)?$`)
@@ -74,7 +75,7 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		// Base is the jira.DocBase of the document a desc: draft edits. Doc, the
+		// Base is the adf.Fingerprint of the document a desc: draft edits. Doc, the
 		// visual editor's, is kept as it is; Text is then its markdown.
 		b, err := Body[struct {
 			Text, Base string
@@ -86,7 +87,7 @@ func init() {
 		dk := docPrefix + strings.TrimPrefix(k, draftPrefix)
 		var doc json.RawMessage
 		if given(b.Doc) {
-			if doc, err = jira.CheckDoc(b.Doc); err != nil {
+			if doc, err = adf.Check(b.Doc); err != nil {
 				return nil, badRequest(err.Error())
 			}
 			b.Text = ""
@@ -123,8 +124,8 @@ func init() {
 // draftMarkdown is doc as the TUI edits it: markdown with its placeholder
 // lines when markdown can carry it, else as it reads.
 func draftMarkdown(doc json.RawMessage) string {
-	if ed, err := jira.EditableDescription(doc); err == nil && len(ed.Kept) == 0 {
+	if ed, err := adf.ToEditable(doc); err == nil && len(ed.Kept) == 0 {
 		return ed.Markdown
 	}
-	return jira.DocMarkdown(doc)
+	return adf.ToMarkdown(doc)
 }

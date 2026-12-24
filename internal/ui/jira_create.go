@@ -13,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 )
@@ -155,7 +156,7 @@ func (m *Model) openCreateForm(s createSpec) tea.Cmd {
 	cr.in.Summary, cr.in.Type = "", ""
 	message := ""
 	if len(s.in.DescriptionADF) > 0 { // a clone's: as it is unless you edit it
-		ed, err := jira.EditableDescription(s.in.DescriptionADF)
+		ed, err := adf.ToEditable(s.in.DescriptionADF)
 		desc, cr.descKept = ed.Markdown, ed.Kept
 		if err != nil {
 			desc, message = "", i18n.Tf("The description is copied from %s as it is.", s.cloneOf)
@@ -411,7 +412,7 @@ func (m *Model) createFormIssue(f *jiraFormState, fields map[string]any) jiraFor
 			switch {
 			case len(cr.in.DescriptionADF) > 0 && !ff.changed: // a clone's, untouched
 			case len(cr.in.DescriptionADF) > 0:
-				cr.in.DescriptionADF, _ = json.Marshal(jira.MarkdownToADFKept(ff.val.Text, cr.descKept))
+				cr.in.DescriptionADF, _ = json.Marshal(adf.FromMarkdownKept(ff.val.Text, cr.descKept))
 			default:
 				cr.in.Description = ff.val.Text
 			}

@@ -39,7 +39,7 @@ func (d *descEdit) draftID() string {
 }
 
 // Draft is a kept draft: its text, when it was written and, for one that
-// edits a document, the jira.DocBase of the document it was written on,
+// edits a document, the adf.Fingerprint of the document it was written on,
 // for the save to check against Jira.
 type Draft struct {
 	Text, Base string

@@ -14,6 +14,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/editor"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
@@ -21,7 +22,7 @@ import (
 
 // E in the panel edits the description as markdown in the in-app editor
 // (ctrl+s saves, ctrl+e hands it to $VISUAL / $EDITOR). Only a description
-// markdown can carry both ways is offered (see jira.EditableDescription);
+// markdown can carry both ways is offered (see adf.ToEditable);
 // saving it unchanged writes nothing. Rich-text fields and your comments
 // edit the same way.
 //
@@ -33,7 +34,7 @@ import (
 // descEdit is the in-app editor open on a description, field or comment.
 type descEdit struct {
 	key, comment, field, before string
-	// base is the jira.DocBase the save expects Jira to have, "" for none.
+	// base is the adf.Fingerprint the save expects Jira to have, "" for none.
 	base    string
 	kept    []json.RawMessage
 	input   editor.Model
@@ -58,7 +59,7 @@ type descLoadedMsg struct {
 	md      string
 	// kept are the blocks the markdown holds as placeholder lines.
 	kept []json.RawMessage
-	base string // jira.DocBase of the document, "" for a comment
+	base string // adf.Fingerprint of the document, "" for a comment
 	err  error
 }
 
@@ -89,8 +90,8 @@ func (m *Model) editDescription() tea.Cmd {
 		if err != nil {
 			return descLoadedMsg{key: key, err: err}
 		}
-		ed, err := jira.EditableDescription(raw)
-		return descLoadedMsg{key: key, md: ed.Markdown, kept: ed.Kept, base: jira.DocBase(raw), err: err}
+		ed, err := adf.ToEditable(raw)
+		return descLoadedMsg{key: key, md: ed.Markdown, kept: ed.Kept, base: adf.Fingerprint(raw), err: err}
 	}
 }
 
@@ -147,7 +148,7 @@ func (m *Model) openDescEdit(d *descEdit, text string) {
 // draft whose save asks again.
 func (m Model) handleDescConflict(msg descConflictMsg) (tea.Model, tea.Cmd) {
 	what := cmp.Or(msg.field, "description")
-	d := &descEdit{key: msg.key, field: msg.field, kept: msg.kept, base: jira.DocBase(msg.raw)}
+	d := &descEdit{key: msg.key, field: msg.field, kept: msg.kept, base: adf.Fingerprint(msg.raw)}
 	if msg.path != "" {
 		defer os.Remove(msg.path) // the editor or the draft holds it
 	}
@@ -156,7 +157,7 @@ func (m Model) handleDescConflict(msg descConflictMsg) (tea.Model, tea.Cmd) {
 		m.fail(i18n.Tf("%s %s changed in Jira since you opened it; nothing saved · your text is kept as a draft", msg.key, what))
 		return m, nil
 	}
-	if ed, err := jira.EditableDescription(msg.raw); err == nil {
+	if ed, err := adf.ToEditable(msg.raw); err == nil {
 		d.before, d.other = ed.Markdown, &docText{md: ed.Markdown, kept: ed.Kept}
 		m.fail(i18n.Tf("%s %s changed in Jira since you opened it; nothing saved · ctrl+r shows Jira's · ctrl+s saves yours over it", msg.key, what))
 	} else {
@@ -489,7 +490,7 @@ func (m *Model) editComment(i int) tea.Cmd {
 	}
 	key, cm := m.jiraIssue.Key, m.jiraIssue.Comments[i]
 	return func() tea.Msg {
-		ed, err := jira.EditableDescription(cm.Raw)
+		ed, err := adf.ToEditable(cm.Raw)
 		return descLoadedMsg{key: key, comment: cm.ID, md: ed.Markdown, kept: ed.Kept, err: err}
 	}
 }

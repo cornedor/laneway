@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/cornedor/adf"
 )
 
 // Against Confluence the client expands, when it reads a page, the macros
@@ -42,7 +44,7 @@ type wikiMacros struct {
 	c      *Client
 	ctx    context.Context
 	page   wikiPageRef
-	doc    []adfNode
+	doc    []adf.Node
 	spaces map[string][]treePage // by space id
 	keys   map[string]string     // space key → id
 	infos  map[string][2]string  // space id → key, home page
@@ -51,7 +53,7 @@ type wikiMacros struct {
 // expandPageMacros answers raw with toc, children and pagetree expanded;
 // raw as is when it has none.
 func (c *Client) expandPageMacros(ctx context.Context, raw json.RawMessage, page wikiPageRef) json.RawMessage {
-	var doc adfNode
+	var doc adf.Node
 	if !strings.Contains(string(raw), `"extensionKey"`) || json.Unmarshal(raw, &doc) != nil || doc.Type != "doc" {
 		return raw
 	}
@@ -64,8 +66,8 @@ func (c *Client) expandPageMacros(ctx context.Context, raw json.RawMessage, page
 	return out
 }
 
-func (w *wikiMacros) expandAll(ns []adfNode) []adfNode {
-	var out []adfNode
+func (w *wikiMacros) expandAll(ns []adf.Node) []adf.Node {
+	var out []adf.Node
 	for _, n := range ns {
 		switch n.Type {
 		case "extension", "inlineExtension":
@@ -87,7 +89,7 @@ func (w *wikiMacros) expandAll(ns []adfNode) []adfNode {
 }
 
 // expand answers a macro's nodes; ok is false for a macro left as it is.
-func (w *wikiMacros) expand(key string, p map[string]string) (out []adfNode, ok bool) {
+func (w *wikiMacros) expand(key string, p map[string]string) (out []adf.Node, ok bool) {
 	switch key {
 	case "toc":
 		out, ok = tocMacro(w.doc, p)
@@ -121,15 +123,15 @@ var blockTypes = map[string]bool{"paragraph": true, "heading": true, "bulletList
 
 // splitLine splits a paragraph or heading around the blocks an inline
 // macro answered (Confluence keeps a page tree in a line).
-func splitLine(n adfNode) []adfNode {
-	if !slices.ContainsFunc(n.Content, func(k adfNode) bool { return blockTypes[k.Type] }) {
-		return []adfNode{n}
+func splitLine(n adf.Node) []adf.Node {
+	if !slices.ContainsFunc(n.Content, func(k adf.Node) bool { return blockTypes[k.Type] }) {
+		return []adf.Node{n}
 	}
-	var out []adfNode
+	var out []adf.Node
 	line := n
 	line.Content = nil
 	flush := func() {
-		if slices.ContainsFunc(line.Content, func(k adfNode) bool { return k.Type != "text" || strings.TrimSpace(k.Text) != "" }) {
+		if slices.ContainsFunc(line.Content, func(k adf.Node) bool { return k.Type != "text" || strings.TrimSpace(k.Text) != "" }) {
 			out = append(out, line)
 		}
 		line.Content = nil
@@ -146,12 +148,12 @@ func splitLine(n adfNode) []adfNode {
 	return out
 }
 
-func para(text string, marks ...adfMark) adfNode {
-	return adfNode{Type: "paragraph", Content: []adfNode{{Type: "text", Text: text, Marks: marks}}}
+func para(text string, marks ...adf.Mark) adf.Node {
+	return adf.Node{Type: "paragraph", Content: []adf.Node{{Type: "text", Text: text, Marks: marks}}}
 }
 
-func noPage(ref string) []adfNode {
-	return []adfNode{para("No page "+ref+".", adfMark{Type: "em"})}
+func noPage(ref string) []adf.Node {
+	return []adf.Node{para("No page "+ref+".", adf.Mark{Type: "em"})}
 }
 
 func atoiOr(s string, or int) int {
@@ -169,7 +171,7 @@ type tocItem struct {
 	kids  []*tocItem
 }
 
-func tocMacro(doc []adfNode, p map[string]string) ([]adfNode, bool) {
+func tocMacro(doc []adf.Node, p map[string]string) ([]adf.Node, bool) {
 	minLevel, maxLevel := atoiOr(p["minLevel"], 1), atoiOr(p["maxLevel"], 7)
 	include, err1 := wholeMatch(p["include"])
 	exclude, err2 := wholeMatch(p["exclude"])
@@ -203,16 +205,16 @@ func tocMacro(doc []adfNode, p map[string]string) ([]adfNode, bool) {
 			}
 		}
 		flatten(root.kids, "")
-		return []adfNode{para(flatLine(texts, cmp.Or(p["separator"], "brackets")))}, true
+		return []adf.Node{para(flatLine(texts, cmp.Or(p["separator"], "brackets")))}, true
 	}
-	return []adfNode{tocList(root.kids, "", outline)}, true
+	return []adf.Node{tocList(root.kids, "", outline)}, true
 }
 
-func tocList(items []*tocItem, prefix string, outline bool) adfNode {
-	list := adfNode{Type: "bulletList"}
+func tocList(items []*tocItem, prefix string, outline bool) adf.Node {
+	list := adf.Node{Type: "bulletList"}
 	for i, it := range items {
 		num := prefix + strconv.Itoa(i+1)
-		li := adfNode{Type: "listItem", Content: []adfNode{para(numbered(outline, num, it.text))}}
+		li := adf.Node{Type: "listItem", Content: []adf.Node{para(numbered(outline, num, it.text))}}
 		if len(it.kids) > 0 {
 			li.Content = append(li.Content, tocList(it.kids, num+".", outline))
 		}
@@ -242,7 +244,7 @@ func flatLine(texts []string, separator string) string {
 	return strings.Join(texts, separator)
 }
 
-func tocHeadings(ns []adfNode, out []*tocItem) []*tocItem {
+func tocHeadings(ns []adf.Node, out []*tocItem) []*tocItem {
 	for _, n := range ns {
 		if n.Type == "heading" {
 			level, _ := n.Attrs["level"].(float64)
@@ -256,7 +258,7 @@ func tocHeadings(ns []adfNode, out []*tocItem) []*tocItem {
 	return out
 }
 
-func nodeText(n adfNode) string {
+func nodeText(n adf.Node) string {
 	s := n.Text
 	for _, k := range n.Content {
 		s += nodeText(k)
@@ -356,10 +358,10 @@ func (w *wikiMacros) titled(spaceID, title string) *treePage {
 	return nil
 }
 
-func (w *wikiMacros) list(spaceID string, ps []treePage, depth int, p map[string]string) adfNode {
-	ul := adfNode{Type: "bulletList"}
+func (w *wikiMacros) list(spaceID string, ps []treePage, depth int, p map[string]string) adf.Node {
+	ul := adf.Node{Type: "bulletList"}
 	for _, pg := range ps {
-		li := adfNode{Type: "listItem", Content: []adfNode{w.pageLine(pg)}}
+		li := adf.Node{Type: "listItem", Content: []adf.Node{w.pageLine(pg)}}
 		if depth > 1 {
 			if ks := w.kids(spaceID, pg.ID.String(), p); len(ks) > 0 {
 				li.Content = append(li.Content, w.list(spaceID, ks, depth-1, p))
@@ -370,12 +372,12 @@ func (w *wikiMacros) list(spaceID string, ps []treePage, depth int, p map[string
 	return ul
 }
 
-func (w *wikiMacros) pageLine(pg treePage) adfNode {
+func (w *wikiMacros) pageLine(pg treePage) adf.Node {
 	href := w.c.wikiURL + "/wiki" + pg.Links.WebUI
 	if pg.Links.WebUI == "" {
 		href = w.c.wikiURL + "/wiki/pages/viewpage.action?pageId=" + pg.ID.String()
 	}
-	return para(cmp.Or(pg.Title, "Page "+pg.ID.String()), adfMark{Type: "link", Attrs: map[string]any{"href": href}})
+	return para(cmp.Or(pg.Title, "Page "+pg.ID.String()), adf.Mark{Type: "link", Attrs: map[string]any{"href": href}})
 }
 
 // target reads a page reference: "KEY:Title", "KEY:" (the space's top) or
@@ -396,7 +398,7 @@ func (w *wikiMacros) target(ref string) (spaceID, parent string, ok bool) {
 	return "", "", false
 }
 
-func (w *wikiMacros) children(p map[string]string) ([]adfNode, bool) {
+func (w *wikiMacros) children(p map[string]string) ([]adf.Node, bool) {
 	spaceID, parent, ok := w.page.SpaceID, w.page.ID, true
 	switch ref := p["page"]; ref {
 	case "", "current":
@@ -419,19 +421,19 @@ func (w *wikiMacros) children(p map[string]string) ([]adfNode, bool) {
 		return nil, true
 	}
 	if s := p["style"]; len(s) == 2 && s[0] == 'h' && s[1] >= '1' && s[1] <= '6' {
-		var out []adfNode
+		var out []adf.Node
 		for _, pg := range top {
-			out = append(out, adfNode{Type: "heading", Attrs: map[string]any{"level": float64(s[1] - '0')}, Content: w.pageLine(pg).Content})
+			out = append(out, adf.Node{Type: "heading", Attrs: map[string]any{"level": float64(s[1] - '0')}, Content: w.pageLine(pg).Content})
 			if ks := w.kids(spaceID, pg.ID.String(), p); depth > 1 && len(ks) > 0 {
 				out = append(out, w.list(spaceID, ks, depth-1, p))
 			}
 		}
 		return out, true
 	}
-	return []adfNode{w.list(spaceID, top, depth, p)}, true
+	return []adf.Node{w.list(spaceID, top, depth, p)}, true
 }
 
-func (w *wikiMacros) pagetree(p map[string]string) ([]adfNode, bool) {
+func (w *wikiMacros) pagetree(p map[string]string) ([]adf.Node, bool) {
 	spaceID, parent := w.page.SpaceID, ""
 	switch root := cmp.Or(p["root"], "@home"); root {
 	case "@self":
@@ -457,7 +459,7 @@ func (w *wikiMacros) pagetree(p map[string]string) ([]adfNode, bool) {
 		"toggleAll": p["expandCollapseAll"] == "true",
 		"search":    p["searchBox"] == "true",
 	}}
-	return []adfNode{list}, true
+	return []adf.Node{list}, true
 }
 
 // home is a space's home page, "" (its top) when it can't be read.
@@ -513,7 +515,7 @@ func leadingDigits(s string) int {
 // recentlyUpdated lists the newest changes Confluence's search finds for
 // the macro's spaces, labels, types and authors; a search Confluence
 // refuses leaves the macro as it is.
-func (w *wikiMacros) recentlyUpdated(p map[string]string) ([]adfNode, bool) {
+func (w *wikiMacros) recentlyUpdated(p map[string]string) ([]adf.Node, bool) {
 	cql, ok := w.recentCQL(p)
 	if !ok {
 		return nil, false
@@ -541,12 +543,12 @@ func (w *wikiMacros) recentlyUpdated(p map[string]string) ([]adfNode, bool) {
 	if w.c.do(w.ctx, http.MethodGet, path, "recently updated", nil, &resp) != nil {
 		return nil, false
 	}
-	var out []adfNode
+	var out []adf.Node
 	if p["hideHeading"] != "true" {
-		out = append(out, adfNode{Type: "heading", Attrs: map[string]any{"level": float64(3)}, Content: []adfNode{{Type: "text", Text: "Recently Updated"}}})
+		out = append(out, adf.Node{Type: "heading", Attrs: map[string]any{"level": float64(3)}, Content: []adf.Node{{Type: "text", Text: "Recently Updated"}}})
 	}
 	if len(resp.Results) == 0 {
-		return append(out, para("Nothing updated yet.", adfMark{Type: "em"})), true
+		return append(out, para("Nothing updated yet.", adf.Mark{Type: "em"})), true
 	}
 	var items []recentChange
 	for _, r := range resp.Results {
@@ -577,33 +579,33 @@ type recentChange struct {
 // recentList lists changes newest first. concise: each its link, who and
 // when; sidebar: no who; social: a person's changes in a row under their
 // name and the newest one's date.
-func recentList(items []recentChange, theme string) adfNode {
-	date := func(t time.Time) []adfNode {
+func recentList(items []recentChange, theme string) adf.Node {
+	date := func(t time.Time) []adf.Node {
 		if t.IsZero() {
 			return nil
 		}
-		return []adfNode{{Type: "text", Text: " · "}, {Type: "date", Attrs: map[string]any{"timestamp": strconv.FormatInt(t.UnixMilli(), 10)}}}
+		return []adf.Node{{Type: "text", Text: " · "}, {Type: "date", Attrs: map[string]any{"timestamp": strconv.FormatInt(t.UnixMilli(), 10)}}}
 	}
-	line := func(it recentChange, who bool) adfNode {
-		l := []adfNode{{Type: "text", Text: it.text, Marks: []adfMark{{Type: "link", Attrs: map[string]any{"href": it.href}}}}}
+	line := func(it recentChange, who bool) adf.Node {
+		l := []adf.Node{{Type: "text", Text: it.text, Marks: []adf.Mark{{Type: "link", Attrs: map[string]any{"href": it.href}}}}}
 		if who && it.who != "" {
-			l = append(l, adfNode{Type: "text", Text: " · " + it.who})
+			l = append(l, adf.Node{Type: "text", Text: " · " + it.who})
 		}
-		return adfNode{Type: "listItem", Content: []adfNode{{Type: "paragraph", Content: append(l, date(it.when)...)}}}
+		return adf.Node{Type: "listItem", Content: []adf.Node{{Type: "paragraph", Content: append(l, date(it.when)...)}}}
 	}
-	list := adfNode{Type: "bulletList"}
+	list := adf.Node{Type: "bulletList"}
 	for i := 0; i < len(items); i++ {
 		if theme != "social" {
 			list.Content = append(list.Content, line(items[i], theme != "sidebar"))
 			continue
 		}
-		group := adfNode{Type: "bulletList"}
+		group := adf.Node{Type: "bulletList"}
 		j := i
 		for ; j < len(items) && items[j].who == items[i].who; j++ {
 			group.Content = append(group.Content, line(items[j], false))
 		}
-		head := []adfNode{{Type: "text", Text: cmp.Or(items[i].who, "Someone"), Marks: []adfMark{{Type: "strong"}}}}
-		list.Content = append(list.Content, adfNode{Type: "listItem", Content: []adfNode{{Type: "paragraph", Content: append(head, date(items[i].when)...)}, group}})
+		head := []adf.Node{{Type: "text", Text: cmp.Or(items[i].who, "Someone"), Marks: []adf.Mark{{Type: "strong"}}}}
+		list.Content = append(list.Content, adf.Node{Type: "listItem", Content: []adf.Node{{Type: "paragraph", Content: append(head, date(items[i].when)...)}, group}})
 		i = j - 1
 	}
 	return list

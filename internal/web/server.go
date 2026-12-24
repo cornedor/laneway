@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	adfweb "github.com/cornedor/adf/web"
 	"github.com/cornedor/laneway/internal/config"
 	"github.com/cornedor/laneway/internal/forge/gitlab"
 	"github.com/cornedor/laneway/internal/i18n"
@@ -306,8 +307,7 @@ func New(ctx context.Context, opt Options) *Server {
 	if opt.Setup == nil {
 		s.sites.rulesOf(ctx, opt) // starts the rule watches
 	}
-	sub, _ := fs.Sub(staticFS, "static")
-	s.mux.Handle("/", assets(sub))
+	s.mux.Handle("/", assets())
 	return s
 }
 
@@ -413,21 +413,35 @@ type asset struct {
 	etag, ctype string
 }
 
+// eachFile hands fn every embedded file of the frontend by its URL path less
+// the first slash: static/, and under adf/ the renderer and editor of Jira's
+// documents (js/lib/adf.js sets them up).
+func eachFile(fn func(p string, b []byte)) {
+	static, _ := fs.Sub(staticFS, "static")
+	for _, dir := range []struct {
+		at   string
+		root fs.FS
+	}{{"", static}, {"adf/", adfweb.FS}} {
+		_ = fs.WalkDir(dir.root, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || dir.at+p == "adf/css/theme.css" { // laneway has its own themes
+				return nil
+			}
+			if b, err := fs.ReadFile(dir.root, p); err == nil {
+				fn(dir.at+p, b)
+			}
+			return nil
+		})
+	}
+}
+
 // assets serves the embedded frontend from memory: the request path is only
 // a lookup key into what was walked at startup, never written back. embed.FS
 // has no modtime, so each file gets an ETag from its content hash and reloads
 // answer 304.
-func assets(root fs.FS) http.Handler {
+func assets() http.Handler {
 	types := map[string]string{".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json", ".html": "text/html; charset=utf-8"}
 	files := map[string]*asset{}
-	_ = fs.WalkDir(root, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		b, err := fs.ReadFile(root, p)
-		if err != nil {
-			return nil
-		}
+	eachFile(func(p string, b []byte) {
 		sum := sha256.Sum256(b)
 		a := &asset{plain: b, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, ctype: types[path.Ext(p)]}
 		if compressible("/" + p) {
@@ -438,7 +452,6 @@ func assets(root fs.FS) http.Handler {
 			a.gz = buf.Bytes()
 		}
 		files["/"+p] = a
-		return nil
 	})
 	files["/"] = files["/index.html"]
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

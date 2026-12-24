@@ -5,7 +5,7 @@
 // now. It only looks; Restore saves the version shown as the newest.
 import { h, clear, frame } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
-import { render as md } from '../lib/md.js';
+import { render as md } from '../lib/adf.js';
 import { dateTime, shortDate } from '../lib/fmt.js';
 import { T, Tn } from '../lib/i18n.js';
 import { keyHint } from '../lib/keys.js';

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/safeterm"
 )
@@ -153,12 +154,12 @@ func (c *Client) SpacePages(ctx context.Context, spaceID string) ([]PageNode, er
 
 // pageBody is the body Confluence takes: the document as a JSON string.
 func pageBody(doc json.RawMessage) (map[string]any, error) {
-	v, err := CheckDoc(doc)
+	v, err := adf.Check(doc)
 	if err != nil {
 		return nil, err
 	}
 	if v == nil {
-		v, _ = json.Marshal(MarkdownToADF(""))
+		v, _ = json.Marshal(adf.FromMarkdown(""))
 	}
 	return map[string]any{"representation": "atlas_doc_format", "value": string(v)}, nil
 }
@@ -257,7 +258,7 @@ type wikiCommentJSON struct {
 
 func (w wikiCommentJSON) comment() WikiComment {
 	return WikiComment{ID: w.ID.String(), AuthorID: w.Version.AuthorID, Created: w.Version.CreatedAt,
-		Markdown: safeterm.Text(adfToMarkdown(json.RawMessage(w.Body.ADF.Value)))}
+		Markdown: safeterm.Text(adf.ToMarkdown(json.RawMessage(w.Body.ADF.Value)))}
 }
 
 // PageComments are page id's footer comments, oldest first, each with its
