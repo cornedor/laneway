@@ -76,3 +76,10 @@ test('a new paragraph writes no attrs', () => {
   const pm = schema.nodes.doc.create(null, [schema.nodes.paragraph.create(null, schema.text('hi'))]);
   assert.deepEqual(toADF(pm), doc(p(t('hi'))));
 });
+
+test('a list item may start with a nested list', () => {
+  const li = (...content) => ({ type: 'listItem', content });
+  const d = doc({ type: 'bulletList', content: [li({ type: 'bulletList', content: [li(p(t('a'))), li(p(t('b')))] }), li(p(t('c')))] });
+  assert.deepEqual(round(d), d);
+  assert.equal(fromADF(d).firstChild.type.name, 'bulletList');
+});
