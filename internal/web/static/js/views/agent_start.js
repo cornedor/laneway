@@ -86,7 +86,7 @@ function form(app, key, f, { another, path, notice }) {
   const alsoText = h('span', f.Actions.join(' · '));
   const err = h('div.form-err.sw-err', { role: 'alert' });
   const steps = h('ol.sw-steps', { hidden: true, 'aria-live': 'polite' });
-  const go = h('button.btn.primary.sw-go', { type: 'submit', autofocus: true });
+  const go = h('button.btn.primary.sw-go', { type: 'submit' });
   const cancel = h('button.btn', { type: 'button', onclick: () => m.close() }, T('Cancel'), keyHint('Escape'));
   const hint = h('div.sw-keys');
 

@@ -7,39 +7,41 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cornedor/domkit"
 	"github.com/cornedor/laneway/internal/jira"
 )
 
-// TestIcons: every icon('name') the frontend draws is in lib/icons.js, and every icon there is used.
+// TestIcons: every icon the frontend draws by name is in the kit or added in lib/icons.js.
 func TestIcons(t *testing.T) {
-	src, err := fs.ReadFile(staticFS, "static/js/lib/icons.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	table, rest, ok := strings.Cut(string(src), "\n};\n")
-	if !ok {
-		t.Fatal("icons.js: no P table")
-	}
 	have := map[string]bool{}
-	for _, m := range regexp.MustCompile(`(?m)^  '([a-z0-9-]+)': `).FindAllStringSubmatch(table, -1) {
-		have[m[1]] = true
+	for _, f := range []struct {
+		root fs.FS
+		path string
+	}{{domkit.FS, "js/icons.js"}, {staticFS, "static/js/lib/icons.js"}} {
+		src, err := fs.ReadFile(f.root, f.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`(?m)^  '([a-z0-9-]+)': '<`).FindAllStringSubmatch(string(src), -1) {
+			have[m[1]] = true
+		}
 	}
-	code := rest
+	code := ""
 	fs.WalkDir(staticFS, "static/js", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && path.Ext(p) == ".js" && p != "static/js/lib/icons.js" {
+		if err == nil && !d.IsDir() && path.Ext(p) == ".js" {
 			b, _ := fs.ReadFile(staticFS, p)
 			code += string(b)
 		}
 		return nil
 	})
-	for _, m := range regexp.MustCompile(`\b(?:icon\(|setIcon\([^,()]+, )'([a-z0-9-]+)'`).FindAllStringSubmatch(code, -1) {
-		if !have[m[1]] {
-			t.Errorf("icon %q is not in lib/icons.js", m[1])
-		}
+	names := regexp.MustCompile(`\b(?:icon\(|setIcon\([^,()]+, )'([a-z0-9-]+)'`).FindAllStringSubmatch(code, -1)
+	names = append(names, regexp.MustCompile(`(?:^|\s)'?[a-z-]+'?: \['([a-z0-9-]+)', '[a-z]+'\]`).FindAllStringSubmatch(code, -1)...) // TYPE_ICON
+	if len(names) < 50 {
+		t.Errorf("found %d icons: has the pattern stopped matching?", len(names))
 	}
-	for name := range have {
-		if !strings.Contains(code, "'"+name+"'") {
-			t.Errorf("icon %q in lib/icons.js is never used", name)
+	for _, m := range names {
+		if !have[m[1]] {
+			t.Errorf("icon %q is not in the kit", m[1])
 		}
 	}
 }
