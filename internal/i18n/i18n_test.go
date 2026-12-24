@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	adfweb "github.com/cornedor/adf/web"
+	"github.com/cornedor/domkit"
 )
 
 var verbRe = regexp.MustCompile(`%(?:\[\d+\])?[-+# 0]*\d*(?:\.\d+)?[a-zA-Z%]`)
@@ -114,17 +115,20 @@ func sourceKeys(t *testing.T) map[string][]string {
 			add(jsUnquote(src[m[4]:m[5]]), line(m[4]))
 		}
 	}
-	// The renderer and editor of Jira's documents ask this app for their texts.
-	adfJS, _ := fs.Glob(adfweb.FS, "js/*.js")
-	if len(adfJS) == 0 {
-		t.Fatal("no scripts in the adf library")
-	}
-	for _, p := range adfJS {
-		b, err := fs.ReadFile(adfweb.FS, p)
-		if err != nil {
-			t.Fatal(err)
+	// The renderer and editor of Jira's documents and the kit ask this app for
+	// their texts.
+	for name, lib := range map[string]fs.FS{"adf/": adfweb.FS, "kit/": domkit.FS} {
+		js, _ := fs.Glob(lib, "js/*.js")
+		if len(js) == 0 {
+			t.Fatalf("no scripts in %s", name)
 		}
-		addJS(string(b), "adf/"+p)
+		for _, p := range js {
+			b, err := fs.ReadFile(lib, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			addJS(string(b), name+p)
+		}
 	}
 	fset := token.NewFileSet()
 	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {

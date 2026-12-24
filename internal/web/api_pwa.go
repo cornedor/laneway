@@ -30,7 +30,7 @@ func serviceWorker() []byte {
 			sum.Write([]byte(p))
 			sum.Write(b)
 			// fonts, the terminal's vendor/ and the editor's adf/third_party/ are cached on first use
-			if p != "sw.js" && p != "index.html" && !strings.HasPrefix(p, "fonts/") && !strings.HasPrefix(p, "vendor/") && !strings.HasPrefix(p, "adf/third_party/") {
+			if p != "sw.js" && p != "index.html" && !strings.HasPrefix(p, "fonts/") && !strings.HasPrefix(p, "vendor/") && !strings.HasPrefix(p, "adf/third_party/") && !strings.HasPrefix(p, "kit/third_party/") {
 				files = append(files, "/"+p)
 			}
 		})

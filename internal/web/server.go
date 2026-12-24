@@ -28,6 +28,7 @@ import (
 	"time"
 
 	adfweb "github.com/cornedor/adf/web"
+	"github.com/cornedor/domkit"
 	"github.com/cornedor/laneway/internal/config"
 	"github.com/cornedor/laneway/internal/forge/gitlab"
 	"github.com/cornedor/laneway/internal/i18n"
@@ -414,16 +415,17 @@ type asset struct {
 }
 
 // eachFile hands fn every embedded file of the frontend by its URL path less
-// the first slash: static/, and under adf/ the renderer and editor of Jira's
-// documents (js/lib/adf.js sets them up).
+// the first slash: static/, under adf/ the renderer and editor of Jira's
+// documents (js/lib/adf.js sets them up), and under kit/ the dialogs, themes
+// and icons (js/lib/kit.js).
 func eachFile(fn func(p string, b []byte)) {
 	static, _ := fs.Sub(staticFS, "static")
 	for _, dir := range []struct {
 		at   string
 		root fs.FS
-	}{{"", static}, {"adf/", adfweb.FS}} {
+	}{{"", static}, {"adf/", adfweb.FS}, {"kit/", domkit.FS}} {
 		_ = fs.WalkDir(dir.root, ".", func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || dir.at+p == "adf/css/theme.css" { // laneway has its own themes
+			if err != nil || d.IsDir() || dir.at+p == "adf/css/theme.css" || dir.at+p == "kit/js/boot.js" { // laneway has its own
 				return nil
 			}
 			if b, err := fs.ReadFile(dir.root, p); err == nil {
