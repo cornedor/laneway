@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/cornedor/adf"
+	adfmedia "github.com/cornedor/adf/media"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 	"github.com/cornedor/laneway/internal/ui"
@@ -390,11 +390,6 @@ var docField = regexp.MustCompile(`^(customfield_\d{1,10}|environment)$`)
 
 var attachmentID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-// inlineTypes are the content types sniffed from the bytes that may show in
-// the browser; everything else downloads. SVG is never among them: it runs
-// script.
-var inlineTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, "image/bmp": true}
-
 // videoTypes are the ?type= values that play in a <video>, as served. None
 // runs script, so the query may pick one. QuickTime goes out as mp4, which
 // browsers play when its codec is one they know.
@@ -499,23 +494,12 @@ func serveFile(w http.ResponseWriter, r *http.Request, body []byte, err error, f
 // fileHeaders sets the headers for a file whose first bytes are head:
 // inline for a safe image, else a download named by the query.
 func fileHeaders(w http.ResponseWriter, r *http.Request, head []byte, fallback string) {
-	typ := http.DetectContentType(head)
-	if i := strings.IndexByte(typ, ';'); i >= 0 {
-		typ = typ[:i]
+	name := Q(r, "name")
+	if name == "" {
+		name = fallback
 	}
-	h := w.Header()
-	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	h.Set("Cache-Control", "private, max-age=86400")
-	if inlineTypes[typ] && Q(r, "download") == "" {
-		h.Set("Content-Type", typ)
-	} else {
-		h.Set("Content-Type", "application/octet-stream")
-		name := strings.NewReplacer("/", "_", "\\", "_", "\r", "", "\n", "").Replace(Q(r, "name"))
-		if name == "" {
-			name = fallback
-		}
-		h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
-	}
+	adfmedia.Headers(w.Header(), head, name, Q(r, "download") != "")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
 }
 
 // webLink is a remote link and, for a Confluence page on this site, its id

@@ -1,7 +1,6 @@
 package jira
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,10 +13,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/cornedor/adf"
+	adfmedia "github.com/cornedor/adf/media"
 	"github.com/cornedor/termkit/safeterm"
 )
 
@@ -92,7 +91,7 @@ func (c *Client) AttachmentContent(ctx context.Context, id string) ([]byte, erro
 	if !c.Enabled() {
 		return nil, errNotConfigured
 	}
-	return c.download(ctx, "/rest/api/3/attachment/content/"+url.PathEscape(id), "attachment "+id)
+	return c.download(ctx, adfmedia.ContentPath(id), "attachment "+id)
 }
 
 // download fetches a file's bytes from path on the site, redirects followed,
@@ -217,73 +216,51 @@ func (c *Client) UploadAttachmentFrom(ctx context.Context, key, name string, f i
 	return Attachment{ID: a.ID, Filename: a.Filename, MimeType: a.MimeType, Size: a.Size}, nil
 }
 
-// mediaFile finds the Media Services file id in where Jira sends an
-// attachment's content: …/file/<uuid>/binary?….
-var mediaFile = regexp.MustCompile(`/file/([0-9a-fA-F-]{36})/`)
-
 // MediaID is the Media Services file id an ADF media node needs to show
-// attachment id. Jira has no API for it; its content redirect names it.
-// Each one is asked once.
+// attachment id. Each one is asked once.
 func (c *Client) MediaID(ctx context.Context, id string) (string, error) {
 	if !c.Enabled() {
 		return "", errNotConfigured
 	}
-	c.mu.Lock()
-	m, ok := c.mediaIDs[id]
-	c.mu.Unlock()
-	if ok {
-		return m, nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.apiURL("/rest/api/3/attachment/content/"+url.PathEscape(id)), nil)
-	if err != nil {
-		return "", fmt.Errorf("build request: %w", err)
-	}
-	if _, err := c.authorize(req); err != nil {
-		return "", err
-	}
-	hc := *c.transfer
-	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := hc.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("call jira: %w", err)
-	}
-	resp.Body.Close()
-	f := mediaFile.FindStringSubmatch(resp.Header.Get("Location"))
-	if f == nil {
-		return "", fmt.Errorf("attachment %s: no media id (%s)", id, resp.Status)
-	}
-	c.mu.Lock()
-	if c.mediaIDs == nil {
-		c.mediaIDs = map[string]string{}
-	}
-	c.mediaIDs[id] = f[1]
-	c.mu.Unlock()
-	return f[1], nil
+	return c.mediaIDs.Of(ctx, c.unfollowed, id)
 }
 
-// mediaFiles maps the Media Services file id of each of atts to it, four
-// asked at a time; one Jira won't name is left out.
-func (c *Client) mediaFiles(ctx context.Context, atts []Attachment) map[string]Attachment {
-	out := map[string]Attachment{}
-	var (
-		mu  sync.Mutex
-		wg  sync.WaitGroup
-		sem = make(chan struct{}, 4)
-	)
-	for _, at := range atts {
-		wg.Go(func() {
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			if id, err := c.MediaID(ctx, at.ID); err == nil {
-				mu.Lock()
-				out[id] = at
-				mu.Unlock()
-			}
-		})
+// unfollowed GETs path on the site and answers its redirect itself.
+func (c *Client) unfollowed(ctx context.Context, path string) (*http.Response, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.apiURL(path), nil)
+	if err != nil {
+		return nil, fmt.Errorf("build request: %w", err)
 	}
-	wg.Wait()
+	if _, err := c.authorize(req); err != nil {
+		return nil, err
+	}
+	resp, err := adfmedia.NoRedirect(c.transfer).Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("call jira: %w", err)
+	}
+	return resp, nil
+}
+
+func attachmentIDs(atts []Attachment) []string {
+	ids := make([]string, len(atts))
+	for i, at := range atts {
+		ids[i] = at.ID
+	}
+	return ids
+}
+
+// mediaFiles maps the Media Services file id of each of atts to it; one Jira
+// won't name is left out.
+func (c *Client) mediaFiles(ctx context.Context, atts []Attachment) map[string]Attachment {
+	ids, _ := c.mediaIDs.All(ctx, c.unfollowed, attachmentIDs(atts))
+	out := map[string]Attachment{}
+	for _, at := range atts {
+		if id, ok := ids[at.ID]; ok {
+			out[id] = at
+		}
+	}
 	return out
 }
 
@@ -294,16 +271,14 @@ func (c *Client) MediaAttachment(ctx context.Context, key, media string) (Attach
 	if err != nil {
 		return Attachment{}, err
 	}
-	c.mu.Lock()
+	id, err := c.mediaIDs.Find(ctx, c.unfollowed, attachmentIDs(iss.Attachments), media)
+	if err != nil && !errors.Is(err, adfmedia.ErrNotFound) {
+		return Attachment{}, err
+	}
 	for _, at := range iss.Attachments {
-		if c.mediaIDs[at.ID] == media {
-			c.mu.Unlock()
+		if err == nil && at.ID == id {
 			return at, nil
 		}
-	}
-	c.mu.Unlock()
-	if at, ok := c.mediaFiles(ctx, iss.Attachments)[media]; ok {
-		return at, nil
 	}
 	return Attachment{}, ErrNotFound
 }
@@ -327,11 +302,9 @@ func (c *Client) issueMedia(ctx context.Context, a apiIssue) (files map[string]s
 		names[adf.EscapeAlt(safeterm.Line(at.Filename))]++
 	}
 	inline, unnamed := false, false
-	for _, d := range docs {
-		walkMedia(d, func(typ, alt string) {
-			inline = inline || typ == "mediaInline"
-			unnamed = unnamed || typ == "media" && names[adf.EscapeAlt(safeterm.Line(alt))] != 1
-		})
+	for _, r := range adfmedia.Refs(docs...) {
+		inline = inline || r.Inline
+		unnamed = unnamed || !r.Inline && names[adf.EscapeAlt(safeterm.Line(r.Name))] != 1
 	}
 	if !inline && !unnamed {
 		return nil, nil
@@ -348,28 +321,6 @@ func (c *Client) issueMedia(ctx context.Context, a apiIssue) (files map[string]s
 		}
 	}
 	return files, media
-}
-
-// walkMedia calls fn with the type and alt of each media and mediaInline node of doc.
-func walkMedia(doc json.RawMessage, fn func(typ, alt string)) {
-	if !bytes.Contains(doc, []byte(`"media`)) {
-		return
-	}
-	var n adf.Node
-	if json.Unmarshal(doc, &n) != nil {
-		return
-	}
-	var walk func(n adf.Node)
-	walk = func(n adf.Node) {
-		if n.Type == "media" || n.Type == "mediaInline" {
-			alt, _ := n.Attrs["alt"].(string)
-			fn(n.Type, alt)
-		}
-		for _, c := range n.Content {
-			walk(c)
-		}
-	}
-	walk(n)
 }
 
 // imageLine is a markdown image alone on its line pointing at an attachment.
@@ -488,7 +439,7 @@ func (c *Client) openMedia(ctx context.Context, id, rng string) (*http.Response,
 			}
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.apiURL("/rest/api/3/attachment/content/"+url.PathEscape(id)), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.apiURL(adfmedia.ContentPath(id)), nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}

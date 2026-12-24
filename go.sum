@@ -42,8 +42,8 @@ github.com/clipperhouse/uax29/v2 v2.7.0 h1:+gs4oBZ2gPfVrKPthwbMzWZDaAFPGYK72F0NJ
 github.com/clipperhouse/uax29/v2 v2.7.0/go.mod h1:EFJ2TJMRUaplDxHKj1qAEhCtQPW2tJSwu5BF98AuoVM=
 github.com/coder/websocket v1.8.16 h1:3u7G2/C4IF5ncN2CgWFzJDxi6r2YcAkrH4iuhW9Ufwo=
 github.com/coder/websocket v1.8.16/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
-github.com/cornedor/adf v0.1.0 h1:8AGnxoyY4xWlJsShsb5mnM5wdz+8e5WY+9+faMOSDOE=
-github.com/cornedor/adf v0.1.0/go.mod h1:+ewdIN+znHKty0QvorpUla7SyTRW0I7pUNLG/pduFSk=
+github.com/cornedor/adf v0.3.0 h1:9ukNo7TNdeowgDFeMv9VZuUnxvgT8uo5wujcFn9wnBk=
+github.com/cornedor/adf v0.3.0/go.mod h1:+ewdIN+znHKty0QvorpUla7SyTRW0I7pUNLG/pduFSk=
 github.com/cornedor/domkit v0.1.1 h1:QLZ3gW6RXir6Jsp3AXhWpsSCegqStNClsq/uofta1g8=
 github.com/cornedor/domkit v0.1.1/go.mod h1:DCyNEG7bWeXs0/P3ZxOBL9TXW9FvAAM6GDaq6eyE3ik=
 github.com/cornedor/emoji v0.1.0 h1:uUGRo4BZp/R3kW9kv3WQK49gDiScj6uRcY0aseVOZMM=

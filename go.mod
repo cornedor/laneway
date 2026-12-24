@@ -12,7 +12,7 @@ require (
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/charmbracelet/x/vt v0.1.2
 	github.com/coder/websocket v1.8.16
-	github.com/cornedor/adf v0.1.0
+	github.com/cornedor/adf v0.3.0
 	github.com/cornedor/domkit v0.1.1
 	github.com/cornedor/emoji v0.1.0
 	github.com/cornedor/termkit v0.1.0
