@@ -15,7 +15,7 @@ func panelOn(t *testing.T) *term {
 func TestAssignee(t *testing.T) {
 	s := panelOn(t)
 	s.keys("a")
-	s.wait("type to filter")
+	s.wait("Assign to me")
 	s.typ("Sam")
 	s.gone("Assign to me") // the filter has answered
 	s.keys("Enter")
