@@ -10,7 +10,7 @@ import * as ui from './lib/ui.js';
 import { routes } from './views/index.js';
 import * as chromeBars from './lib/chrome.js';
 import * as store from './lib/store.js';
-import { emojiTable } from './lib/md.js';
+import { emojiTable } from './lib/adf.js';
 import * as nav from './lib/nav.js';
 import { T } from './lib/i18n.js';
 

@@ -10,7 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/cornedor/laneway/internal/emoji"
+	"github.com/cornedor/emoji"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/opener"
 	"github.com/cornedor/laneway/internal/textwidth"

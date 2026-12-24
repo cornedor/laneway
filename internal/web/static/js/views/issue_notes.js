@@ -2,7 +2,7 @@
 // state file, where the TUI keeps them, so both see the same. mountNotes(parent, key, {app, el, full}) → cleanup.
 import { h, clear } from '../lib/dom.js';
 import { css } from '../lib/css.js';
-import { render } from '../lib/md.js';
+import { render } from '../lib/adf.js';
 import { postComment } from '../lib/comment.js';
 import { T } from '../lib/i18n.js';
 import { keyHint, modText } from '../lib/keys.js';

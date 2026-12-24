@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/cornedor/adf"
 )
 
 // Time tracking: log work on an issue, and read back a day of your own.
@@ -47,7 +49,7 @@ func (c *Client) AddWorklog(ctx context.Context, key string, seconds int, starte
 	}
 	body := map[string]any{"timeSpentSeconds": seconds, "started": started.Format(jiraTime)}
 	if strings.TrimSpace(comment) != "" {
-		body["comment"] = textToADF(comment, nil)
+		body["comment"] = adf.FromText(comment, nil)
 	}
 	path := "/rest/api/3/issue/" + url.PathEscape(key) + "/worklog"
 	switch left {
@@ -76,7 +78,7 @@ func (c *Client) UpdateWorklog(ctx context.Context, key, id string, seconds int,
 	}
 	body := map[string]any{"timeSpentSeconds": seconds}
 	if comment != nil { // an empty one clears it
-		body["comment"] = MarkdownToADF(*comment)
+		body["comment"] = adf.FromMarkdown(*comment)
 	}
 	if !started.IsZero() {
 		body["started"] = started.Format(jiraTime)
@@ -276,7 +278,7 @@ func (c *Client) worklogsBetween(ctx context.Context, from, to time.Time, accoun
 				}
 				wl := Worklog{ID: w.ID, Key: is.Key, Summary: summary, Author: w.Author.DisplayName, AuthorID: w.Author.AccountID, Seconds: w.TimeSpentSeconds, Started: started}
 				if len(w.Comment) > 0 && string(w.Comment) != "null" {
-					wl.Comment = strings.TrimSpace(adfToMarkdown(w.Comment))
+					wl.Comment = strings.TrimSpace(adf.ToMarkdown(w.Comment))
 				}
 				mu.Lock()
 				out = append(out, wl)
@@ -316,7 +318,7 @@ func (c *Client) IssueWorklogs(ctx context.Context, key string) ([]Worklog, erro
 		started, _ := time.Parse(jiraTime, w.Started)
 		wl := Worklog{ID: w.ID, Key: key, Author: w.Author.DisplayName, Seconds: w.TimeSpentSeconds, Started: started}
 		if len(w.Comment) > 0 && string(w.Comment) != "null" {
-			wl.Comment = strings.TrimSpace(adfToMarkdown(w.Comment))
+			wl.Comment = strings.TrimSpace(adf.ToMarkdown(w.Comment))
 		}
 		out = append(out, wl)
 	}

@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/safeterm"
 )
 
@@ -57,45 +58,28 @@ func (a apiAttachment) attachment() Attachment {
 	return at
 }
 
-// mediaRef is the placeholder target adfToMarkdown writes for a media node;
-// resolveMedia swaps it for attachment:<id>.
-const mediaRef = "attachment"
-
 // AttachmentScheme prefixes an attachment id in a markdown image target.
 const AttachmentScheme = "attachment:"
 
-// escapeMediaAlt keeps a file name from closing the markdown image early.
-func escapeMediaAlt(s string) string {
-	return strings.NewReplacer("[", "(", "]", ")", "\n", " ").Replace(s)
-}
-
-// mediaImage is a picture adfToMarkdown wrote: ![name](attachment#mediaID "size").
-var mediaImage = regexp.MustCompile(`!\[([^\]\n]*)\]\(` + mediaRef + `(?:#([0-9a-fA-F-]{1,64}))?((?: "[^"\n]*")?)\)`)
-
-// resolveMedia points each picture adfToMarkdown wrote at its attachment:
+// resolveMedia points each picture adf.ToMarkdown wrote at its attachment:
 // the one of its media file (media, when known), else the one of its name.
 // One that matches none keeps its name, ![name](attachment), or reads
 // _[attachment]_ without one.
 func resolveMedia(md string, atts []Attachment, media map[string]Attachment) string {
-	if !strings.Contains(md, "]("+mediaRef) {
-		return md
-	}
-	return mediaImage.ReplaceAllStringFunc(md, func(s string) string {
-		m := mediaImage.FindStringSubmatch(s)
-		name, id, title := m[1], m[2], m[3]
-		at, ok := media[id]
+	return adf.ReplaceMedia(md, func(m adf.Media) string {
+		at, ok := media[m.ID]
 		for _, a := range atts {
-			if !ok && name != "" && escapeMediaAlt(a.Filename) == name {
+			if !ok && m.Name != "" && adf.EscapeAlt(a.Filename) == m.Name {
 				at, ok = a, true
 			}
 		}
 		switch {
 		case ok:
-			return "![" + name + "](" + AttachmentScheme + at.ID + title + ")"
-		case name == "":
+			return "![" + m.Name + "](" + AttachmentScheme + at.ID + m.Title + ")"
+		case m.Name == "":
 			return "_[attachment]_"
 		}
-		return "![" + name + "](" + mediaRef + ")"
+		return "![" + m.Name + "](" + adf.MediaRef + ")"
 	})
 }
 
@@ -340,13 +324,13 @@ func (c *Client) issueMedia(ctx context.Context, a apiIssue) (files map[string]s
 	}
 	names := map[string]int{}
 	for _, at := range a.Fields.Attachment {
-		names[escapeMediaAlt(safeterm.Line(at.Filename))]++
+		names[adf.EscapeAlt(safeterm.Line(at.Filename))]++
 	}
 	inline, unnamed := false, false
 	for _, d := range docs {
 		walkMedia(d, func(typ, alt string) {
 			inline = inline || typ == "mediaInline"
-			unnamed = unnamed || typ == "media" && names[escapeMediaAlt(safeterm.Line(alt))] != 1
+			unnamed = unnamed || typ == "media" && names[adf.EscapeAlt(safeterm.Line(alt))] != 1
 		})
 	}
 	if !inline && !unnamed {
@@ -360,7 +344,7 @@ func (c *Client) issueMedia(ctx context.Context, a apiIssue) (files map[string]s
 	if inline {
 		files = map[string]string{}
 		for id, at := range media {
-			files[id] = "[" + escapeMediaAlt(at.Filename) + "](" + c.AttachmentURL(at.ID) + ")"
+			files[id] = "[" + adf.EscapeAlt(at.Filename) + "](" + c.AttachmentURL(at.ID) + ")"
 		}
 	}
 	return files, media
@@ -371,12 +355,12 @@ func walkMedia(doc json.RawMessage, fn func(typ, alt string)) {
 	if !bytes.Contains(doc, []byte(`"media`)) {
 		return
 	}
-	var n adfNode
+	var n adf.Node
 	if json.Unmarshal(doc, &n) != nil {
 		return
 	}
-	var walk func(n adfNode)
-	walk = func(n adfNode) {
+	var walk func(n adf.Node)
+	walk = func(n adf.Node) {
 		if n.Type == "media" || n.Type == "mediaInline" {
 			alt, _ := n.Attrs["alt"].(string)
 			fn(n.Type, alt)
@@ -393,7 +377,7 @@ var imageLine = regexp.MustCompile(`^( *)!\[([^\]]*)\]\(` + AttachmentScheme + `
 
 // EmbedImages points each image line at an attachment (![name](attachment:ID),
 // the web editor's pasted image) at its media file instead, so
-// MarkdownToADF makes it a picture in the document. One whose media id
+// adf.FromMarkdown makes it a picture in the document. One whose media id
 // can't be had stays as it is.
 func (c *Client) EmbedImages(ctx context.Context, md string) string {
 	if !strings.Contains(md, "]("+AttachmentScheme) {
@@ -410,15 +394,11 @@ func (c *Client) EmbedImages(ctx context.Context, md string) string {
 			continue
 		}
 		if id, err := c.MediaID(ctx, m[3]); err == nil {
-			lines[i] = m[1] + "![" + m[2] + "](" + mediaScheme + id + ")"
+			lines[i] = m[1] + "![" + m[2] + "](" + adf.MediaScheme + id + ")"
 		}
 	}
 	return strings.Join(lines, "\n")
 }
-
-// mediaScheme prefixes a Media Services file id in a markdown image target;
-// MarkdownToADF makes such a line a mediaSingle.
-const mediaScheme = "media:"
 
 // DownloadAttachment saves attachment id as name in dir, never over an
 // existing file ("a (1).png"), and returns the path written.

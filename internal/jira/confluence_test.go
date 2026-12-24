@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/cornedor/adf"
 )
 
 func TestPageID(t *testing.T) {
@@ -130,26 +132,6 @@ func TestConfluencePageTableImage(t *testing.T) {
 	}
 }
 
-// TestPageTreeMarkdown: laneway-server's page tree reads as its list
-// between tree markers.
-func TestPageTreeMarkdown(t *testing.T) {
-	item := func(text string, kids ...any) any {
-		c := []any{map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": text,
-			"marks": []any{map[string]any{"type": "link", "attrs": map[string]any{"href": "https://x.test/wiki/" + text}}}}}}}
-		if len(kids) > 0 {
-			c = append(c, map[string]any{"type": "bulletList", "content": kids})
-		}
-		return map[string]any{"type": "listItem", "content": c}
-	}
-	doc, _ := json.Marshal(map[string]any{"type": "doc", "version": 1, "content": []any{map[string]any{"type": "bulletList",
-		"attrs":   map[string]any{"lanewayTree": map[string]any{"open": 2, "toggleAll": true, "search": false}},
-		"content": []any{item("Deploys", item("Rollback")), item("Oncall")}}}})
-	want := "<!-- tree: open=2, toggle -->\n\n- [Deploys](https://x.test/wiki/Deploys)\n  - [Rollback](https://x.test/wiki/Rollback)\n- [Oncall](https://x.test/wiki/Oncall)\n\n<!-- /tree -->"
-	if got := strings.TrimSpace(DocMarkdown(doc)); got != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
 // TestConfluencePageMacros: on Confluence the client expands toc, children
 // and pagetree itself, from the space's page list; an inline page tree
 // splits its line.
@@ -264,10 +246,10 @@ func TestRecentListSocial(t *testing.T) {
 		{text: "Notes", href: "https://x.test/2", who: "Cas", when: day(9)},
 		{text: "Comment on Policy", href: "https://x.test/1", who: "Ada", when: day(8)},
 	}, "social")
-	doc, _ := json.Marshal(adfNode{Type: "doc", Content: []adfNode{list}})
+	doc, _ := json.Marshal(adf.Node{Type: "doc", Content: []adf.Node{list}})
 	want := "- **Cas** · <date>2026-10-10</date>\n  - [Policy](https://x.test/1) · <date>2026-10-10</date>\n  - [Notes](https://x.test/2) · <date>2026-10-09</date>\n" +
 		"- **Ada** · <date>2026-10-08</date>\n  - [Comment on Policy](https://x.test/1) · <date>2026-10-08</date>"
-	if got := DocMarkdown(doc); got != want {
+	if got := adf.ToMarkdown(doc); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

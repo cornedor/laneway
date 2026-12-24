@@ -5,18 +5,36 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// TestJS runs the frontend's pure-module tests (jstest/*.test.mjs) with node, when it is installed.
+// TestJS runs the frontend's pure-module tests (jstest/*.test.mjs) with node,
+// when it is installed, on the frontend as it is served: with adf/ in it.
 func TestJS(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node not installed")
 	}
-	files, _ := filepath.Glob("jstest/*.test.mjs")
+	dir := t.TempDir()
+	if err := os.CopyFS(filepath.Join(dir, "jstest"), os.DirFS("jstest")); err != nil {
+		t.Fatal(err)
+	}
+	eachFile(func(p string, b []byte) {
+		if path.Ext(p) != ".js" {
+			return
+		}
+		p = filepath.Join(dir, "static", filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	})
+	files, _ := filepath.Glob(filepath.Join(dir, "jstest", "*.test.mjs"))
 	if len(files) == 0 {
 		t.Fatal("no jstest files")
 	}

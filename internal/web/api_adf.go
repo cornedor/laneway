@@ -7,12 +7,13 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 	"github.com/cornedor/laneway/internal/ui"
 )
 
-// The visual editor (js/lib/rte.js) edits ADF; its markdown mode is the
+// The visual editor (adf/js/rte.js) edits ADF; its markdown mode is the
 // markdown one (lib/mdedit.js). These turn one into the other as the editor
 // switches, and draw the pictures its media nodes name.
 
@@ -27,13 +28,13 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		if _, err := jira.CheckDoc(b.Doc); err != nil {
+		if _, err := adf.Check(b.Doc); err != nil {
 			return nil, badRequest(err.Error())
 		}
 		return struct {
 			editable
 			Text string
-		}{editableOf(b.Doc), jira.DocMarkdown(b.Doc)}, nil
+		}{editableOf(b.Doc), adf.ToMarkdown(b.Doc)}, nil
 	})
 	// POST {Markdown, Kept, People} → {Doc}: the markdown as Jira would save it, its
 	// placeholders put back from Kept, each "@Name" of People a mention, each
@@ -48,7 +49,7 @@ func init() {
 			return nil, err
 		}
 		kept := append(b.Kept, jira.MentionNodes(b.People)...)
-		return map[string]any{"Doc": jira.MarkdownToADFKept(s.Client().EmbedImages(ctx, b.Markdown), kept)}, nil
+		return map[string]any{"Doc": adf.FromMarkdownKept(s.Client().EmbedImages(ctx, b.Markdown), kept)}, nil
 	})
 	// POST {Lang, Code} → {Spans: [[from, to, class], …]}: a code block's tokens (ui.HighlightSpans), offsets in UTF-16 units.
 	post("/highlight", func(ctx context.Context, s *Server, r *http.Request) (any, error) {

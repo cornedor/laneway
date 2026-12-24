@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/safeterm"
 )
 
@@ -231,7 +232,7 @@ func (c *Client) PostComment(ctx context.Context, key string, doc json.RawMessag
 			return err
 		}
 		if desk {
-			return c.AddRequestComment(ctx, key, DocMarkdown(doc), vis.Customer)
+			return c.AddRequestComment(ctx, key, adf.ToMarkdown(doc), vis.Customer)
 		}
 	}
 	return c.AddCommentADFFor(ctx, key, doc, vis, parentID)

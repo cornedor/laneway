@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/safeterm"
 )
 
@@ -119,37 +120,32 @@ func pageMarkdown(raw json.RawMessage, atts []pageAttachment) string {
 		for _, a := range atts {
 			n, ok := strings.CutPrefix(a.ID, "att")
 			if ok && (a.FileID == m.id && m.id != "" || a.Title == m.alt) && strings.Trim(n, "0123456789") == "" && strings.HasPrefix(a.MediaType, "image/") {
-				if name := escapeMediaAlt(m.alt); byName[name] == "" {
+				if name := adf.EscapeAlt(m.alt); byName[name] == "" {
 					byName[name] = n
 				}
 				break
 			}
 		}
 	}
-	return pageImageRe.ReplaceAllStringFunc(adfToMarkdown(raw), func(s string) string {
-		alt := pageImageRe.FindStringSubmatch(s)[1]
-		if n := byName[alt]; n != "" {
-			return "![" + alt + "](" + PageImageScheme + n + ")"
+	return adf.ReplaceMedia(adf.ToMarkdown(raw), func(m adf.Media) string {
+		if n := byName[m.Name]; n != "" {
+			return "![" + m.Name + "](" + PageImageScheme + n + ")"
 		}
-		return "_[image: " + alt + "]_"
+		return "_[image: " + m.Name + "]_"
 	})
 }
-
-// pageImageRe is an image of the page's: its name (its media id and size
-// as adfToMarkdown writes them dropped).
-var pageImageRe = regexp.MustCompile(`!\[([^\]\n]*)\]\(` + mediaRef + `(?:#[0-9a-fA-F-]{1,64})?(?: "[^"\n]*")?\)`)
 
 // pageMedium is a media node of a page: its file and name.
 type pageMedium struct{ id, alt string }
 
 func pageMedia(raw json.RawMessage) []pageMedium {
-	var doc adfNode
+	var doc adf.Node
 	if json.Unmarshal(raw, &doc) != nil {
 		return nil
 	}
 	var out []pageMedium
-	var walk func(n adfNode)
-	walk = func(n adfNode) {
+	var walk func(n adf.Node)
+	walk = func(n adf.Node) {
 		if n.Type == "media" {
 			if alt, _ := n.Attrs["alt"].(string); alt != "" {
 				id, _ := n.Attrs["id"].(string)

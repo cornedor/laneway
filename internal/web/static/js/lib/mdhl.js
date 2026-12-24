@@ -86,7 +86,7 @@ const DELIM = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 const PANEL = /^(\s*<!-- panel:)([a-z]+)( -->\s*)$/;
 const EXPAND = /^(\s*<!-- expand(?::\s*)?)(.*?)( -->\s*)$/;
 const CLOSE = /^(\s*<!-- )(\/(?:panel|expand|block))( -->\s*)$/;
-// Placeholders desc.go writes for what markdown can't hold: a kept block, a
+// Placeholders adf.ToEditable writes for what markdown can't hold: a kept block, a
 // container edited as its content, a kept table's layout, a link card.
 const KEEP = /^(\s*<!-- ?keep:\d+ )(.*?)((?:: move or delete this line)? -->\s*)$/;
 const BLOCK = /^(\s*<!-- block:\d+ )(.*?)( -->\s*)$/;

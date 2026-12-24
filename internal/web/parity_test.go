@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	adfweb "github.com/cornedor/adf/web"
 	"github.com/cornedor/laneway/internal/config"
 	"github.com/cornedor/laneway/internal/ui"
 )
@@ -306,6 +307,12 @@ func webBinds(t *testing.T) map[string]bool {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The visual editor binds its keys in the scope this app hands it.
+	rte, err := fs.ReadFile(adfweb.FS, "js/rte.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcs["adf/js/rte.js"] = string(rte)
 	out := map[string]bool{}
 	route := map[string]string{}
 	for _, m := range reRoute.FindAllStringSubmatch(srcs["views/index.js"], -1) {

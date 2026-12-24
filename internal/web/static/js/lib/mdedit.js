@@ -1,9 +1,9 @@
 // The text editor of comments, descriptions and rich-text fields, in two modes, switched in its toolbar
-// (kept per browser): Visual (lib/rte.js: Jira's document as it shows, edited in place) and Markdown,
+// (kept per browser): Visual (the adf library's rte.js: Jira's document as it shows, edited in place) and Markdown,
 // the markdown drawn as rich text, its markers shown only on the caret's line (lib/mdarea.js,
 // lib/mdhl.js; Source shows them all): enter continues a list, quote or table, tab nests a list item or
 // steps through a table's cells, a task box clicks, a marker typed over a selection wraps it, pasted
-// HTML comes in as markdown (lib/html2md.js), alt+↑↓ move lines, ctrl+click follows a link; a
+// HTML comes in as markdown, alt+↑↓ move lines, ctrl+click follows a link; a
 // formatting toolbar, a `/` menu for Jira formatting, `@` mentions, `:` emoji, ctrl+b/i/k, ctrl+p
 // preview. Both: full screen, pasted or dropped files, drafts.
 //
@@ -24,11 +24,9 @@
 import { h, clear, debounce, onLeave } from './dom.js';
 import { icon } from './icons.js';
 import { css } from './css.js';
-import { render as md, glyph } from './md.js';
-import { jiraKey } from './issuepill.js';
+import { render as md, glyph, jiraKey, htmlToMd, rich } from './adf.js';
 import { mdArea } from './mdarea.js';
 import { lines, enter, indent, toggleTask, pasteLink, tableTab, tableArrow, moveLines, wrapWith, backspace, inFence as fenced } from './mdhl.js';
-import { htmlToMd, rich } from './html2md.js';
 import { T } from './i18n.js';
 import { keyHint, modText } from './keys.js';
 import { mentionsIn } from './comment.js';
@@ -44,7 +42,7 @@ const source = () => pref(SOURCE, '0') === '1';
 const PANELS = ['info', 'note', 'success', 'warning', 'error'];
 // The visual editor (ProseMirror, ~170 KB) loads with the first editor that shows it.
 let rteModule = null;
-const loadRte = () => (rteModule = rteModule || import('./rte.js'));
+const loadRte = () => (rteModule = rteModule || import('../../adf/js/rte.js'));
 const EMPTY = { type: 'doc', version: 1, content: [] };
 
 // Slash commands: apply(ctl) runs with the typed "/query" already removed.
@@ -202,18 +200,21 @@ export function mdEdit(app, o) {
       const code = ':' + it.Name + ': ';
       replace(at, end, code, code.length);
       glyphs.set(it.Name, it.Glyph);
-      api.post('/emoji/used', { Name: it.Name }).catch(() => {});
+      usedEmoji(it.Name);
     } else {
       replace(at, end, '', 0);
       it.run(ctl);
     }
   }
   const people = () => (o.people ? [...o.people()] : []);
+  const findPeople = q => api.get('/users?' + (o.issueKey ? 'issue=' + encodeURIComponent(o.issueKey) : 'project=' + encodeURIComponent((typeof o.project === 'function' ? o.project() : o.project) || '')) + '&q=' + encodeURIComponent(q));
+  const findEmoji = q => api.get('/emoji?q=' + encodeURIComponent(q));
+  const usedEmoji = name => api.post('/emoji/used', { Name: name }).catch(() => {});
   const users = debounce(async (q, at) => {
     const local = people().filter(([n]) => n.toLowerCase().includes(q.toLowerCase())).map(([n, id]) => ({ DisplayName: n, AccountID: id }));
     let remote = [];
     try {
-      const r = await api.get('/users?' + (o.issueKey ? 'issue=' + encodeURIComponent(o.issueKey) : 'project=' + encodeURIComponent((typeof o.project === 'function' ? o.project() : o.project) || '')) + '&q=' + encodeURIComponent(q));
+      const r = await findPeople(q);
       remote = (Array.isArray(r) ? r : []).map(u => ({ DisplayName: u.DisplayName, AccountID: u.AccountID }));
     } catch (e) { /* local names only */ }
     if (from !== at || kind !== 'mention') return;
@@ -223,7 +224,7 @@ export function mdEdit(app, o) {
   }, 120);
   const emojis = debounce(async (q, at) => {
     let r = [];
-    try { r = await api.get('/emoji?q=' + encodeURIComponent(q)); } catch (e) { /* none */ }
+    try { r = await findEmoji(q); } catch (e) { /* none */ }
     if (from !== at || kind !== 'emoji') return;
     items = r; pick = 0; paint();
   }, 80);
@@ -335,12 +336,14 @@ export function mdEdit(app, o) {
     if (pendingFocus === null) r.focus(true);
     r.view.dispatch(r.view.state.tr.insertText(t));
   };
+  const mediaSrc = id => (o.issueKey && /^[0-9a-f-]{36}$/i.test(id) ? '/api/issues/' + encodeURIComponent(o.issueKey) + '/media/' + id : '');
   const mountVisual = async (doc) => {
     const m = await loadRte();
     if (disposed) return;
     if (r) { r.setDoc(doc); return; }
-    r = m.rte({ doc, placeholder: o.placeholder, rows: o.rows || 4, issueKey: o.issueKey, project: o.project, site: app.session && app.session.baseURL, wiki: o.wiki,
-      isKey: o.mdOpts && o.mdOpts().isKey, onKey: o.mdOpts && o.mdOpts().onKey, people: o.people, api, ui,
+    r = m.rte({ doc, placeholder: o.placeholder, rows: o.rows || 4, site: app.session && app.session.baseURL, wiki: o.wiki,
+      isKey: o.mdOpts && o.mdOpts().isKey, onKey: o.mdOpts && o.mdOpts().onKey, people: o.people, findPeople, findEmoji, onEmoji: usedEmoji,
+      mediaSrc, fileHref: a => { const src = mediaSrc(a.id); return src && src + '?download=1&name=' + encodeURIComponent(a.alt || 'file'); },
       upload: o.issueKey && o.onFiles ? o.onFiles : null, onFiles: !o.issueKey && o.onFiles ? o.onFiles : null,
       convert: async text => (await api.post('/adf/doc', { Markdown: text, Kept: [], People: mentionsIn(text, [], people()) })).Doc,
       onChange: changed, keys: app.keys });

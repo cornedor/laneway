@@ -5,7 +5,7 @@ import { h, clear, debounce } from '../lib/dom.js';
 import * as store from '../lib/store.js';
 import { css } from '../lib/css.js';
 import { icon } from '../lib/icons.js';
-import { render as md } from '../lib/md.js';
+import { render as md } from '../lib/adf.js';
 import { mdEdit } from '../lib/mdedit.js';
 import { ago } from '../lib/fmt.js';
 import { T } from '../lib/i18n.js';

@@ -13,7 +13,7 @@ import (
 	"github.com/cornedor/laneway/internal/i18n"
 )
 
-// Jira's blocks and marks markdown lacks, as jira.adfToMarkdown writes
+// Jira's blocks and marks markdown lacks, as adf.ToMarkdown writes
 // them: panels and expands between marker lines, "- [ ]" tasks, "<>"
 // decisions, and <u>, <sub>, <sup> and <span style="color:…"> text.
 
@@ -279,7 +279,7 @@ var termBG color.Color
 // statusHues are the hues of Jira's status lozenge colours; neutral has none.
 var statusHues = map[string]float64{"purple": 265, "blue": 215, "red": 0, "yellow": 45, "green": 145}
 
-// mdStatusRe is a status lozenge, as jira.adfToMarkdown writes it.
+// mdStatusRe is a status lozenge, as adf.ToMarkdown writes it.
 var mdStatusRe = regexp.MustCompile(`<status color="([a-z]+)">([^<\n]+)</status>`)
 
 // mdStatus draws s's status lozenges, bold text on a tint of their

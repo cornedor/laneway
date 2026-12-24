@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/cornedor/adf"
 )
 
 // The inbox: what others did on the issues you watch, are assigned or
@@ -148,7 +150,7 @@ func (c *Client) issueActivity(ctx context.Context, key, summary string, since t
 		if !keep(cm.Author.AccountID) || !when.After(since) {
 			continue
 		}
-		body := adfToMarkdown(cm.Body)
+		body := adf.ToMarkdown(cm.Body)
 		text := strings.Join(strings.Fields(body), " ")
 		mention := mentions(cm.Body, me)
 		what := "commented: " + text
@@ -261,12 +263,12 @@ func changesText(changes []Change) string {
 
 // mentions reports whether an ADF body mentions accountID.
 func mentions(raw json.RawMessage, accountID string) bool {
-	var doc adfNode
+	var doc adf.Node
 	if json.Unmarshal(raw, &doc) != nil {
 		return false
 	}
-	var walk func(n adfNode) bool
-	walk = func(n adfNode) bool {
+	var walk func(n adf.Node) bool
+	walk = func(n adf.Node) bool {
 		if id, _ := n.Attrs["id"].(string); n.Type == "mention" && id == accountID {
 			return true
 		}

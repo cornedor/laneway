@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/cornedor/adf"
 )
 
 // Creating issues, for the thread-to-ticket action (internal/ui/threadticket.go).
@@ -23,7 +25,7 @@ type Project struct {
 }
 
 // NewIssue is a draft to create. Type is the issue type's name ("Bug");
-// Description is plain text (see textToADF). Labels may be empty.
+// Description is plain text (see adf.FromText). Labels may be empty.
 type NewIssue struct {
 	Project     string
 	Type        string
@@ -324,14 +326,14 @@ func (c *Client) CreateIssue(ctx context.Context, in NewIssue) (string, error) {
 		"summary":   in.Summary,
 	}
 	if strings.TrimSpace(in.Description) != "" {
-		doc := MarkdownToADF(in.Description)
-		inlineMentions(doc, in.Mentions)
+		doc := adf.FromMarkdown(in.Description)
+		adf.LinkMentions(doc, in.Mentions)
 		fields["description"] = doc
 	}
 	if len(in.DescriptionADF) > 0 && string(in.DescriptionADF) != "null" {
 		var doc map[string]any
 		if len(in.Mentions) > 0 && json.Unmarshal(in.DescriptionADF, &doc) == nil {
-			inlineMentions(doc, in.Mentions)
+			adf.LinkMentions(doc, in.Mentions)
 			fields["description"] = doc
 		} else {
 			fields["description"] = in.DescriptionADF

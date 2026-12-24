@@ -8,6 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 	"github.com/cornedor/laneway/internal/safeterm"
@@ -601,7 +602,7 @@ func parseTable(lines []string, i int, ei *emojiImages, mr changeInlineFn, self 
 		for c := 0; c < n; c++ {
 			if c < len(cells) {
 				text, bg, header := cellBackground(strings.TrimSpace(cells[c]))
-				lines := jira.CellLines(text)
+				lines := adf.CellLines(text)
 				for k, ln := range lines {
 					if lines[k] = renderInline(ln, ei, mr, self); header {
 						lines[k] = tableHeaderStyle.Render(lines[k])

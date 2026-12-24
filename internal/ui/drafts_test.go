@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/jira"
 )
 
@@ -101,7 +102,7 @@ func TestDescConflict(t *testing.T) {
 	m.jiraIssue = &jira.Issue{Key: "ABC-1"}
 	m.refOpen = true
 	m.refs = []reference{{kind: refJira, jiraKey: "ABC-1"}}
-	out, _ := m.handleDescLoaded(descLoadedMsg{key: "ABC-1", md: "old", base: jira.DocBase(nil)})
+	out, _ := m.handleDescLoaded(descLoadedMsg{key: "ABC-1", md: "old", base: adf.Fingerprint(nil)})
 	m = out.(Model)
 	m.descEdit.input.SetValue("mine")
 	out, cmd := m.handleDescEditKey(keyMsg(t, "ctrl+s"))

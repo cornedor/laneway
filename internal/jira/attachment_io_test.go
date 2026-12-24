@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/cornedor/adf"
 )
 
 func TestUploadAttachment(t *testing.T) {
@@ -109,7 +111,7 @@ func TestEmbedImages(t *testing.T) {
 	if md != want {
 		t.Fatalf("got %q", md)
 	}
-	doc := MarkdownToADF(md)
+	doc := adf.FromMarkdown(md)
 	b, _ := json.Marshal(doc["content"].([]any)[1])
 	if got := string(b); got != `{"attrs":{"layout":"center"},"content":[{"attrs":{"alt":"shot.png","collection":"","id":"`+uuid+`","type":"file"},"type":"media"}],"type":"mediaSingle"}` {
 		t.Errorf("block %s", got)

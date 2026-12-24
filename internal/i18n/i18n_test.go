@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	adfweb "github.com/cornedor/adf/web"
 )
 
 var verbRe = regexp.MustCompile(`%(?:\[\d+\])?[-+# 0]*\d*(?:\.\d+)?[a-zA-Z%]`)
@@ -102,6 +104,28 @@ func sourceKeys(t *testing.T) map[string][]string {
 	}
 	keys := map[string][]string{}
 	add := func(k, where string) { keys[k] = append(keys[k], where) }
+	addJS := func(src, name string) {
+		line := func(i int) string { return name + ":" + strconv.Itoa(strings.Count(src[:i], "\n")+1) }
+		for _, m := range jsT.FindAllStringSubmatchIndex(src, -1) {
+			add(jsUnquote(src[m[2]:m[3]]), line(m[2]))
+		}
+		for _, m := range jsTn.FindAllStringSubmatchIndex(src, -1) {
+			add(jsUnquote(src[m[2]:m[3]]), line(m[2]))
+			add(jsUnquote(src[m[4]:m[5]]), line(m[4]))
+		}
+	}
+	// The renderer and editor of Jira's documents ask this app for their texts.
+	adfJS, _ := fs.Glob(adfweb.FS, "js/*.js")
+	if len(adfJS) == 0 {
+		t.Fatal("no scripts in the adf library")
+	}
+	for _, p := range adfJS {
+		b, err := fs.ReadFile(adfweb.FS, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		addJS(string(b), "adf/"+p)
+	}
 	fset := token.NewFileSet()
 	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -155,15 +179,7 @@ func sourceKeys(t *testing.T) map[string][]string {
 			if err != nil {
 				return err
 			}
-			src := string(b)
-			line := func(i int) string { return rel + ":" + strconv.Itoa(strings.Count(src[:i], "\n")+1) }
-			for _, m := range jsT.FindAllStringSubmatchIndex(src, -1) {
-				add(jsUnquote(src[m[2]:m[3]]), line(m[2]))
-			}
-			for _, m := range jsTn.FindAllStringSubmatchIndex(src, -1) {
-				add(jsUnquote(src[m[2]:m[3]]), line(m[2]))
-				add(jsUnquote(src[m[4]:m[5]]), line(m[4]))
-			}
+			addJS(string(b), rel)
 		}
 		return nil
 	})

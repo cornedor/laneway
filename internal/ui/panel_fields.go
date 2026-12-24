@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
 )
@@ -416,8 +417,8 @@ func (m *Model) editPanelField() tea.Cmd {
 	case jira.KindDoc:
 		key := m.jiraIssue.Key
 		return func() tea.Msg {
-			ed, err := jira.EditableDescription(ff.raw)
-			return descLoadedMsg{key: key, field: ff.ID, md: ed.Markdown, kept: ed.Kept, base: jira.DocBase(ff.raw), err: err}
+			ed, err := adf.ToEditable(ff.raw)
+			return descLoadedMsg{key: key, field: ff.ID, md: ed.Markdown, kept: ed.Kept, base: adf.Fingerprint(ff.raw), err: err}
 		}
 	case jira.KindText, jira.KindStrings, jira.KindNumber, jira.KindDate, jira.KindTime, jira.KindIssue:
 		hint := ""

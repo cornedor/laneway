@@ -26,7 +26,7 @@ func TestMarkdownLinkText(t *testing.T) {
 }
 
 // TestMarkdownQuotedCodeBlock: a fenced block inside a quote renders as code
-// behind the bar, its asterisks kept, as adf.go writes quoted code blocks.
+// behind the bar, its asterisks kept, as adf.ToMarkdown writes quoted code blocks.
 func TestMarkdownQuotedCodeBlock(t *testing.T) {
 	got := ansi.Strip(renderMarkdown("> ```go\n> x := *a * *b\n> ```\n> > nested", nil, nil, ""))
 	want := "  ┃ ```go\n  ┃ x := *a * *b\n  ┃ ```\n  ┃ ┃ nested"

@@ -22,8 +22,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(FONTS).then(c => c.match(r).then(hit => hit || fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }))));
     return;
   }
-  // vendor/ (the terminal's xterm.js) is not precached: kept in this version's cache once a terminal opened.
-  if (u.pathname.startsWith('/vendor/')) {
+  // vendor/ (the terminal's xterm.js, the editor's ProseMirror) is not precached: kept in this version's cache once used.
+  if (u.pathname.startsWith('/vendor/') || u.pathname.startsWith('/adf/third_party/')) {
     e.respondWith(caches.open(CACHE).then(c => c.match(u.pathname).then(hit => hit || fetch(r).then(res => { if (res.ok) c.put(u.pathname, res.clone()); return res; }))));
     return;
   }
