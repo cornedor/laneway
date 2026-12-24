@@ -84,10 +84,13 @@ func (m Model) handleActivityLoaded(msg activityLoadedMsg) (tea.Model, tea.Cmd) 
 // switchActivity shows tab t, scrolling the section into view; oldest-first
 // comments to their end.
 func (m *Model) switchActivity(t int) tea.Cmd {
-	if m.jiraIssue == nil {
+	if m.jiraIssue == nil && !m.refLoading {
 		return nil
 	}
 	m.activityTab = (t%activityTabs + activityTabs) % activityTabs
+	if m.jiraIssue == nil {
+		return nil // handleJiraLoaded draws the tab, and loads what it needs
+	}
 	cmd := m.loadActivity()
 	m.renderRef()
 	if m.activityTab == activityComments && !m.opts.newestFirst {
