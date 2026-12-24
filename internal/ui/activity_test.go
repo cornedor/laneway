@@ -83,6 +83,21 @@ func TestCommentsScrollToLatest(t *testing.T) {
 	}
 }
 
+// TestActivityWhileLoading: ] during a reload, as after a logged worklog,
+// counts: the issue comes back on that tab, with its history asked.
+func TestActivityWhileLoading(t *testing.T) {
+	m := loadedJiraModel(t)
+	m.loadCurrentRef()
+	for range 2 {
+		out, _ := m.handleRefKey(keyMsg(t, "]"))
+		m = out.(Model)
+	}
+	out, cmd := m.handleJiraLoaded(jiraLoadedMsg{gen: m.refGen, key: "ABC-1", issue: &jira.Issue{Key: "ABC-1"}})
+	if m = out.(Model); m.activityTab != activityWorklog || cmd == nil || !m.activity.loading {
+		t.Fatalf("tab %d, cmd %v, loading %v", m.activityTab, cmd != nil, m.activity.loading)
+	}
+}
+
 // TestActivityClick: a click on a tab opens it.
 func TestActivityClick(t *testing.T) {
 	m := loadedJiraModel(t)
