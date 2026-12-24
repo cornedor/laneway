@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/cornedor/laneway/internal/textwidth"
+	"github.com/cornedor/termkit/textwidth"
 )
 
 // A pane is a bordered box: side borders down every row, a bottom border, and

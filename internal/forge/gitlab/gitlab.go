@@ -25,7 +25,7 @@ import (
 	"time"
 
 	"github.com/cornedor/laneway/internal/forge"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // mrFields is the field list requested from the API. The default response is

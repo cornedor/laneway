@@ -15,7 +15,7 @@ import (
 	"github.com/cornedor/laneway/internal/editor"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
-	"github.com/cornedor/laneway/internal/textwidth"
+	"github.com/cornedor/termkit/textwidth"
 )
 
 // @mentions in the comment composer: "@" and a few letters before the

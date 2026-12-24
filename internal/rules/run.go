@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/cornedor/laneway/internal/jira"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // ExecTimeout bounds one exec action.

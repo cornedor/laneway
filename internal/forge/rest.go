@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // RequestTimeout bounds a single HTTP call. Generous for a slow instance; a

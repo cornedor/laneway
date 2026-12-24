@@ -25,7 +25,7 @@ import (
 	"github.com/cornedor/laneway/internal/rules"
 	"github.com/cornedor/laneway/internal/store"
 	"github.com/cornedor/laneway/internal/timesheet"
-	"github.com/cornedor/laneway/internal/viewport"
+	"github.com/cornedor/termkit/viewport"
 )
 
 type focus int

@@ -11,7 +11,7 @@ import (
 	"github.com/cornedor/adf"
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // selfMentionReCache memoises the @self mention regex per username. The

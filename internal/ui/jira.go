@@ -12,7 +12,7 @@ import (
 
 	"github.com/cornedor/laneway/internal/i18n"
 	"github.com/cornedor/laneway/internal/jira"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // Jira-specific half of the reference panel: fetching an issue and rendering it.

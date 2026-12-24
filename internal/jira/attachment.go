@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/cornedor/adf"
-	"github.com/cornedor/laneway/internal/safeterm"
+	"github.com/cornedor/termkit/safeterm"
 )
 
 // Attachment is one file on an issue.
