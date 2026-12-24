@@ -33,6 +33,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/cornedor/adf"
+	adfmedia "github.com/cornedor/adf/media"
 	"github.com/cornedor/termkit/safeterm"
 )
 
@@ -149,9 +150,8 @@ type Client struct {
 	roadmapFields *roadmapFieldIDs
 	// fields is the field metadata (fieldMeta), behind mu; nil until read.
 	fields []apiField
-	// mediaIDs are attachments' Media Services file ids (attachment.go),
-	// behind mu.
-	mediaIDs map[string]string
+	// mediaIDs are attachments' Media Services file ids (attachment.go).
+	mediaIDs adfmedia.IDs
 	// mediaURLs are where attachments' content was last redirected to
 	// (attachment.go), behind mu.
 	mediaURLs map[string]mediaURL
