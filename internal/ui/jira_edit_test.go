@@ -319,6 +319,66 @@ func TestHandleJiraMutatedError(t *testing.T) {
 	}
 }
 
+// TestJiraPickerEnterBeforeSearch: enter while the search for what was typed
+// still runs takes no row of the old list; once it answered, enter takes its row.
+func TestJiraPickerEnterBeforeSearch(t *testing.T) {
+	for name, keys := range map[string][]string{
+		"a name":              {"s", "a", "m"},
+		"part of Unassigned":  {"e", "d"},
+		"typed and cleared":   {"s", "backspace"},
+		"a space":             {"space"},
+		"enter pressed twice": {"s", "enter"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var put string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPut {
+					b, _ := io.ReadAll(r.Body)
+					put = string(b)
+				}
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer srv.Close()
+
+			m := loadedJiraModel(t)
+			m.jiraClient = jira.New(jira.Config{BaseURL: srv.URL, Email: "me@x.test", APIToken: "tok"})
+			m.openJiraAssigneePicker()
+			answer := func(m Model, items ...jiraPickerItem) Model {
+				tm, _ := m.handleJiraPickerLoaded(jiraPickerLoadedMsg{gen: m.jiraPicker.gen, seq: m.jiraPicker.fetchSeq, kind: jiraPickAssignee, items: items})
+				return tm.(Model)
+			}
+			m = answer(m, jiraPickerItem{label: "Unassigned"},
+				jiraPickerItem{id: "acc-2", label: "Assign to me (Mira)", focus: true},
+				jiraPickerItem{id: "acc-1", label: "Ada", current: true},
+				jiraPickerItem{id: "acc-3", label: "Sam"})
+			for _, k := range keys {
+				msg := keyStr(k)
+				switch k {
+				case "backspace":
+					msg = tea.KeyPressMsg{Code: tea.KeyBackspace}
+				case "space":
+					msg = keyMsg(t, k)
+				}
+				tm, _ := m.handleJiraPickerKey(msg)
+				m = tm.(Model)
+			}
+			tm, cmd := m.handleJiraPickerKey(keyStr("enter"))
+			m = tm.(Model)
+			if cmd != nil || !m.jiraPicker.active || !m.jiraPicker.loading {
+				t.Fatalf("enter before the answer: cmd %v, active %v, loading %v; want the picker loading", cmd != nil, m.jiraPicker.active, m.jiraPicker.loading)
+			}
+			_, cmd = answer(m, jiraPickerItem{id: "acc-3", label: "Sam"}).handleJiraPickerKey(keyStr("enter"))
+			if cmd == nil {
+				t.Fatal("enter after the answer picked nothing")
+			}
+			cmd()
+			if !strings.Contains(put, "acc-3") {
+				t.Errorf("assigned %s, want acc-3", put)
+			}
+		})
+	}
+}
+
 func TestJiraPickerWindowsLongList(t *testing.T) {
 	const maxH = 20 // small body area so the window is well under the list size
 	m := loadedJiraModel(t)

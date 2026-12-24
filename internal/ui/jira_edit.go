@@ -175,6 +175,7 @@ type jiraPickerState struct {
 	filterable  bool // assignee: has a search box backed by the server
 	filter      textinput.Model
 	fetchSeq    int              // discards a search response from a superseded query
+	searching   bool             // the rows don't answer what is typed yet
 	curAssignee string           // accountId of the issue's assignee, to mark ✓ across re-queries
 	all         []jiraPickerItem // a locally filtered picker's full list
 	bulk        []string         // the marked keys a pick applies to, none for one issue
@@ -484,7 +485,7 @@ func (m Model) handleJiraPickerLoaded(msg jiraPickerLoadedMsg) (tea.Model, tea.C
 	if msg.kind == jiraPickClosedSprint {
 		m.jiraTab.closedSprints = msg.sprints
 	}
-	m.jiraPicker.err = msg.err
+	m.jiraPicker.err, m.jiraPicker.searching = msg.err, false
 	if msg.title != "" {
 		m.jiraPicker.title = msg.title
 	}
@@ -696,6 +697,10 @@ func (m Model) handleJiraPickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case "enter":
+		if m.jiraPicker.searching {
+			m.jiraPicker.loading = true // the rows are those from before the typing
+			return m, nil
+		}
 		return m.applyJiraPick()
 	case "space", "tab":
 		// space ticks while nothing is typed (names have spaces), tab
@@ -761,7 +766,9 @@ func (m Model) handleJiraPickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		// Query changed: schedule a debounced server search. fetchSeq drops any
-		// earlier in-flight search. The existing rows stay on screen meanwhile.
+		// earlier in-flight search. The existing rows stay on screen meanwhile,
+		// but enter takes none of them.
+		m.jiraPicker.searching = true
 		m.jiraPicker.fetchSeq++
 		seq := m.jiraPicker.fetchSeq
 		debounce := tea.Tick(jiraAssigneeDebounce, func(time.Time) tea.Msg {
