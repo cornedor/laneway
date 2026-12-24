@@ -38,7 +38,8 @@ const nodes = {
   orderedList: { group: 'block', content: 'listItem+', marks: '_', attrs: { order: { default: 1 }, ...A('localId') },
     parseDOM: [{ tag: 'ol', getAttrs: d => ({ order: d.hasAttribute('start') ? +d.getAttribute('start') || 1 : 1 }) }],
     toDOM: n => ['ol', n.attrs.order !== 1 ? { start: n.attrs.order } : {}, 0] },
-  listItem: { content: '(paragraph | mediaSingle | codeBlock) (paragraph | ' + LIST + ' | mediaSingle | codeBlock | unknownBlock)*', defining: true, marks: '_', attrs: A('localId'),
+  // Jira writes an item indented past its parent as one that starts with a nested list.
+  listItem: { content: '(paragraph | mediaSingle | codeBlock | ' + LIST + ') (paragraph | ' + LIST + ' | mediaSingle | codeBlock | unknownBlock)*', defining: true, marks: '_', attrs: A('localId'),
     parseDOM: [{ tag: 'li', getAttrs: d => (d.hasAttribute('data-task') ? false : null) }], toDOM: () => ['li', 0] },
   taskList: { group: 'block', content: 'taskItem (taskItem | taskList)*', marks: '_', attrs: A('localId'),
     parseDOM: [{ tag: 'ul[data-tasks]', priority: 60 }, { tag: 'ul.contains-task-list', priority: 60 }], toDOM: () => ['ul', { 'data-tasks': '', class: 'tasks' }, 0] },

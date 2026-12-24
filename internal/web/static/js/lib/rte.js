@@ -137,10 +137,11 @@ const toggleList = type => (state, dispatch) => {
     const d = at.depth - 1;
     at = { node: state.selection.$from.node(d), depth: d, pos: state.selection.$from.before(d) };
   }
-  // A list item holding more than text and lists (a picture, a code block, a macro) has no task to become.
+  // A list item holding more than text and lists (a picture, a code block, a macro) has no task to become,
+  // nor has one that starts with a nested list (a task list starts with a task).
   if (at && type === N.taskList) {
     let fits = true;
-    at.node.descendants(n => { if (n.type === N.listItem) n.forEach(c => { if (!/^(paragraph|bulletList|orderedList|taskList)$/.test(c.type.name)) fits = false; }); return fits; });
+    at.node.descendants(n => { if (n.type === N.listItem) n.forEach((c, _, i) => { if (!(i ? /^(paragraph|bulletList|orderedList|taskList)$/ : /^paragraph$/).test(c.type.name)) fits = false; }); return fits; });
     if (!fits) return false;
   }
   if (at) {
@@ -360,12 +361,20 @@ const markRule = (re, type) => new InputRule(re, (state, m, start, end) => {
   const from = start + lead.length, tr = state.tr.replaceWith(from, end, schema.text(text, type.create().addToSet(state.doc.resolve(start).marks())));
   return tr.removeStoredMark(type);
 });
+// listRule: a list typed at the start of a block, but not at the start of a list item: that would nest a list in an item without text.
+const listRule = (re, ...rest) => {
+  const wrap = wrappingInputRule(re, ...rest);
+  return new InputRule(re, (state, m, start, end) => {
+    const $s = state.doc.resolve(start);
+    return $s.depth > 1 && $s.node(-1).type === N.listItem && $s.index(-1) === 0 ? null : wrap.handler(state, m, start, end);
+  });
+};
 function rules(o) {
   return inputRules({ rules: [
     textblockTypeInputRule(/^(#{1,6})\s$/, N.heading, m => ({ level: m[1].length })),
     wrappingInputRule(/^\s*>\s$/, N.blockquote),
-    wrappingInputRule(/^\s*([-+*])\s$/, N.bulletList),
-    wrappingInputRule(/^(\d+)\.\s$/, N.orderedList, m => ({ order: +m[1] }), (m, n) => n.childCount + n.attrs.order === +m[1]),
+    listRule(/^\s*([-+*])\s$/, N.bulletList),
+    listRule(/^(\d+)\.\s$/, N.orderedList, m => ({ order: +m[1] }), (m, n) => n.childCount + n.attrs.order === +m[1]),
     // [] or [x]: a task list (a list it is in becomes one).
     new InputRule(/^\[( |x)?\]\s$/, (state, m, start, end) => {
       let out = null;
