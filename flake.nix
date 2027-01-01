@@ -15,7 +15,7 @@
           pname = "laneway";
           inherit version;
           src = self;
-          vendorHash = "sha256-a/Kk09bnXfjMYkxolpPVKiKcTLVm86q5KCr6/7xqtSk=";
+          vendorHash = "sha256-BB2J7y87GjsDiRwsvU7wf581vnDEx/yXYc2zuZr/sHA=";
           env.CGO_ENABLED = 0;
           ldflags = [ "-s" "-w" "-X main.version=${version}" ];
           subPackages = [ "." ];
